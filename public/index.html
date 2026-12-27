@@ -10,9 +10,10 @@
     <link rel="stylesheet" href="/style/dashboard.css">
     <link rel="stylesheet" href="/style/analytics.css">
     <!--
-        Regole minime di navigazione SPA (toggle Mappa/Analytics), lasciate qui inline
-        invece che in un file .css condiviso perché riguardano solo il meccanismo di
-        cambio-vista gestito da dbview/analytics.js, non lo stile delle due viste.
+        Classi usate da dbview/analytics.js per il cambio vista Mappa/Analytics:
+        .hidden sulla vista non attiva, .active sul bottone di navigazione selezionato.
+        Il !important su .nav-link.active serve perché i bottoni hanno il background
+        scritto nello style inline, che altrimenti vincerebbe sulla classe.
     -->
     <style>
         .spa-view.hidden {
@@ -28,19 +29,29 @@
 
 <body>
 
-    <!-- HEADER / BARRA SUPERIORE DI NAVIGAZIONE -->
+    <!-- Header: sempre visibile, indipendente dalla vista attiva -->
     <header
         style="display: flex; justify-content: space-between; align-items: center; padding: 10px 20px; background: #0f172a; color: white;">
         <h1 style="margin: 0; font-size: 1.5em; border: none; padding: 0;">Network Analyzer</h1>
 
         <div style="display: flex; gap: 10px; align-items: center;">
-            <!-- BADGE DI STATO MODALITÀ (REAL TIME / IMPORTED) -->
+            <!--
+                Testo e colore di default = modalità Real Time. dbview/analyticsImport.js
+                li sovrascrive con il nome del file quando si carica un DB importato
+                e li ripristina in resetToLiveMode().
+            -->
             <span id="mode-status-badge"
                 style="background: #10b981; color: white; padding: 5px 10px; border-radius: 12px; font-size: 0.8em; font-weight: bold; text-transform: uppercase;">
                 🔴 REAL TIME
             </span>
 
-            <!-- SELETTORE / GESTIONE DB IMPORTATI -->
+            <!--
+                Import di un DB esportato in JSON (gestito da dbview/analyticsImport.js).
+                L'input file è nascosto: viene aperto via codice quando si sceglie
+                l'opzione "__NEW__" della select. Ogni file importato viene aggiunto
+                come nuova opzione della select, così si può tornare a un DB già caricato
+                senza reimportarlo.
+            -->
             <div style="position: relative; display: flex; align-items: center; gap: 5px;">
                 <input type="file" id="input-header-import-file" accept=".json" style="display: none;">
 
@@ -50,13 +61,20 @@
                     <option value="__NEW__">➕ Importa nuovo DB (JSON)...</option>
                 </select>
 
+                <!-- Nascosto in Real Time, mostrato solo mentre è attivo un DB importato -->
                 <button id="btn-reset-import"
                     style="display: none; background: #ef4444; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.8em;">
                     ✖ Torna a Real Time
                 </button>
             </div>
 
-            <!-- NAVIGAZIONE TRA LE DUE VISTE (SPA, gestita da dbview/analytics.js) -->
+            <!--
+                Cambio vista gestito da dbview/analytics.js. Le due viste restano sempre nel
+                DOM (si alterna solo la classe .hidden), quindi mappa, grafici e card live
+                non vengono ricreati a ogni cambio. Tornando alla mappa viene chiamato
+                map.invalidateSize(), perché Leaflet non ricalcola da solo le dimensioni
+                di un contenitore rimasto nascosto.
+            -->
             <button id="nav-btn-live" class="nav-link active"
                 style="background: #334155; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.9em;">
                 🌐 Mappa
@@ -65,6 +83,7 @@
                 style="background: #334155; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.9em;">
                 📊 Analytics
             </button>
+            <!-- Apre la sidebar #settings-sidebar (dashboard/settings.js) -->
             <button id="open-settings-btn"
                 style="background: #334155; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: bold;">
                 ⚙️ Impostazioni
@@ -72,16 +91,33 @@
         </div>
     </header>
 
-    <!-- =================================================================== -->
-    <!-- VISTA 1: TEMPO REALE (MAPPA, GRAFICO E CARDS REAL TIME)                 -->
-    <!-- =================================================================== -->
+    <!--
+        ====================================================================
+        VISTA MAPPA (traffico in tempo reale)
+        ====================================================================
+        Alimentata dagli eventi Socket.IO smistati da dashboard/dashboard.js.
+        Con un DB importato attivo la stessa vista mostra invece il contenuto
+        del file: il traffico live viene messo in pausa (non distrutto) e
+        mappa, card e grafico "Per Connessione" vengono ricostruiti dai dati
+        importati.
+    -->
     <div id="view-live" class="spa-view">
 
+        <!--
+            #map viene riempito da Leaflet in dashboard/mapCore.js. Trascinando
+            #map-resize-handle si cambia l'altezza di #map-container (tra 200px e
+            l'85% della finestra).
+        -->
         <div id="map-container" style="margin-top: 20px;">
             <div id="map"></div>
             <div id="map-resize-handle" class="resize-handle"></div>
         </div>
 
+        <!--
+            Grafico banda (dashboard/bandwidthEngine.js): i due bottoni cambiano il tipo
+            di grafico Chart.js sullo stesso canvas, il toggle collassa #bandwidth-container.
+            Il testo Download/Upload è aggiornato ogni secondo da bandwidthFeed.js.
+        -->
         <div class="section-header" style="display: flex; justify-content: space-between; align-items: center;">
             <div style="display: flex; align-items: center; gap: 15px;">
                 <h2 style="margin: 0;">📊 Consumo di Banda</h2>
@@ -108,6 +144,11 @@
             </div>
         </div>
 
+        <!--
+            Card delle connessioni live. I filtri agiscono solo su queste card (non sul DB)
+            e sono gestiti da dashboard/filterManager.js, che riempie le tre select con i
+            valori distinti visti nel traffico man mano che arrivano pacchetti.
+        -->
         <div class="section-header">
             <h2>Comunicazioni Attive</h2>
             <button id="toggle-dashboard-btn" class="accordion-btn" title="Nascondi/Mostra Connessioni">
@@ -139,15 +180,27 @@
             </div>
         </div>
 
+        <!--
+            Le card vengono inserite da dashboard/uiPacketBuffer.js e uiCardHelpers.js
+            (o da uiImportedCards.js con un DB importato). Il toggle "Nascondi" aggiunge
+            la classe .collapsed a questo contenitore.
+        -->
         <div id="dashboard"></div>
     </div>
 
-    <!-- =================================================================== -->
-    <!-- VISTA 2: DATABASE & ANALYTICS                                      -->
-    <!-- =================================================================== -->
+    <!--
+        ====================================================================
+        VISTA ANALYTICS (storico del database SQLite)
+        ====================================================================
+        Lavora sulle sessioni salvate nel DB (GET /api/sessions, dbview/analyticsApi.js)
+        oppure sul DB importato, se attivo. KPI, grafico a torta, tabella e paginazione
+        mostrano tutti lo stesso dataset filtrato, ricalcolato da
+        analyticsUI.applyFiltersAndRender() a ogni cambio di filtro.
+        I testi a zero presenti nel markup sono solo segnaposto fino al primo caricamento.
+    -->
     <div id="view-analytics" class="spa-view hidden" style="margin-top: 20px;">
 
-        <!-- 1. STATISTICHE KPI -->
+        <!-- KPI: valori scritti da dbview/analyticsUI.js -->
         <div class="kpi-container"
             style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 15px; margin-bottom: 20px;">
             <div class="kpi-card"
@@ -178,7 +231,12 @@
             </div>
         </div>
 
-        <!-- 2. GRAFICO DINAMICO -->
+        <!--
+            Grafico a torta (dbview/analyticsChart.js). I value delle option di #paramSelect
+            sono i nomi dei campi della sessione su cui raggruppare e coincidono con le
+            chiavi dei filtri: analyticsUI.updateChartDropdownOptions() disabilita l'opzione
+            su cui è già attivo un filtro, perché darebbe una torta con una sola fetta.
+        -->
         <div class="chart-section"
             style="background: #1e293b; padding: 20px; border-radius: 8px; border: 1px solid #334155; margin-bottom: 20px;">
             <div
@@ -198,15 +256,24 @@
             <div style="height: 260px; position: relative; width: 100%; display: flex; justify-content: center;">
                 <canvas id="analyticsPieChart"></canvas>
             </div>
-            <!-- Nome id storico (non un placeholder rotto): popolato da dbview/analyticsChart.js
-                 con il conteggio di connessioni escluse perché hanno un valore non definito
-                 per il parametro selezionato -->
+            <!--
+                Vuoto nel markup: analyticsChart.js ci scrive quante connessioni sono state
+                escluse dalla torta perché non hanno un valore per il parametro scelto
+                (es. nazione "??").
+            -->
             <div id="undefined-stats-info"
                 style="margin-top: 15px; font-size: 0.85em; color: #94a3b8; text-align: center; border-top: 1px solid #334155; padding-top: 10px;">
             </div>
         </div>
 
-        <!-- 3. SEZIONE FILTRI & ESPORTAZIONE -->
+        <!--
+            Filtri della vista Analytics (listener in dbview/analytics.js).
+            Gli id select-country/service/provider/status seguono lo schema select-${chiave}:
+            analytics.js e analyticsUI.js li trovano costruendo l'id dalla chiave del filtro,
+            quindi rinominarli rompe il filtro senza dare errori. Le loro option vengono
+            ricreate da analyticsUI.resetAndPopulateDropdowns() con i valori distinti del dataset.
+            select-view-scope e select-time-preset invece hanno option fisse.
+        -->
         <div class="filter-section">
             <h3>🔍 Selezione Filtri Database &amp; Esportazione</h3>
             <p style="color: #94a3b8; font-size: 0.9em; margin-bottom: 10px;">
@@ -214,6 +281,11 @@
             </p>
 
             <div class="filter-controls" style="display: flex; flex-wrap: wrap; gap: 15px; align-items: flex-end;">
+                <!--
+                    "Sessione Corrente" = sessioni catturate dall'avvio attuale del server
+                    (is_current_session). Nascosto con un DB importato, dove questa
+                    distinzione non esiste.
+                -->
                 <div class="filter-group" id="group-view-scope">
                     <label for="select-view-scope">Ambito Dati</label>
                     <select id="select-view-scope"
@@ -263,6 +335,10 @@
                     </select>
                 </div>
 
+                <!--
+                    Mostrato solo con il preset "custom". Le date vengono lette solo al
+                    click su "Applica", non a ogni modifica dei due campi.
+                -->
                 <div id="custom-date-group" class="filter-group" style="display: none;">
                     <label>Inizio / Fine</label>
                     <div style="display: flex; gap: 5px;">
@@ -273,7 +349,11 @@
                     </div>
                 </div>
 
-                <!-- AMBITO DI ESPORTAZIONE E BOTTONI -->
+                <!--
+                    Export JSON (dbview/analyticsExportCore.js). "Vista Corrente" esporta il
+                    dataset filtrato, "Intero Database" lo richiede di nuovo all'API.
+                    Con un DB importato attivo si esporta sempre il dataset importato.
+                -->
                 <div class="filter-group" style="margin-left: auto;">
                     <label for="export-scope-select">Esportazione Dati</label>
                     <div style="display: flex; gap: 8px;">
@@ -289,13 +369,22 @@
                 </div>
             </div>
 
+            <!--
+                Un chip rimovibile per ogni filtro attivo, aggiunto da
+                analyticsUI.renderFilterChips(). "Nessuno" è nascosto quando c'è almeno un chip.
+            -->
             <div class="active-filters-container" id="active-filters-box" style="margin-top: 15px;">
                 <span style="font-size: 0.85em; color: #94a3b8;">Filtri attivi:</span>
                 <em id="no-filters-text" style="color: #64748b; font-size: 0.85em;">Nessuno</em>
             </div>
         </div>
 
-        <!-- 4. TABELLA RISULTATI -->
+        <!--
+            Tabella sessioni. data-sort è il nome del campo della sessione usato per
+            ordinare (analyticsUI.initSortingHeaders()): click sulla stessa colonna inverte
+            il verso. Il tbody viene riscritto a ogni render, la riga "Caricamento dati..."
+            resta solo fino alla prima risposta dell'API.
+        -->
         <div class="results-container">
             <table>
                 <thead>
@@ -318,7 +407,11 @@
             </table>
         </div>
 
-        <!-- 5. CONTROLLI PAGINAZIONE -->
+        <!--
+            Paginazione lato client sul dataset filtrato. All'avvio analytics.js legge
+            il valore iniziale di #select-page-limit come numero di righe per pagina,
+            quindi l'option selezionata di default decide il limite iniziale.
+        -->
         <div class="pagination-bar"
             style="display: flex; justify-content: space-between; align-items: center; background: #1e293b; padding: 12px 20px; border-radius: 8px; border: 1px solid #334155; margin-top: 15px; color: #94a3b8; font-size: 0.9em;">
             <div class="pagination-info">
@@ -346,7 +439,13 @@
         </div>
     </div>
 
-    <!-- SIDEBAR IMPOSTAZIONI -->
+    <!--
+        Sidebar impostazioni (dashboard/settings.js): si apre con #open-settings-btn e si
+        chiude con la X o cliccando sull'overlay. Il campo del timeout compare solo con
+        la pulizia automatica attiva. La pulizia è solo visiva: dopo N secondi senza
+        pacchetti la card viene segnata come chiusa, ma la sessione sul server non
+        viene toccata.
+    -->
     <div id="sidebar-overlay" class="overlay"></div>
     <aside id="settings-sidebar" class="sidebar">
         <div class="sidebar-header">
@@ -374,15 +473,21 @@
 
     <!--
         ====================================================================
-        DIPENDENZE ED ESECUZIONE MODULI
+        ORDINE DI CARICAMENTO DEGLI SCRIPT
         ====================================================================
-        Script classici (non ES module): ogni file gira nello stesso scope
-        globale condiviso, quindi l'ORDINE conta — un file può contare solo
-        su funzioni/variabili già dichiarate da uno script caricato PRIMA di
-        lui. I gruppi dashboard/* e dbview/* riflettono lo split di ex file
-        monolitici (es. mapManager.js -> mapCore/mapPopup/mapRoutes/
-        mapHighlight): l'ordine interno a ciascun gruppo è vincolato dalle
-        dipendenze tra quei pezzi, vedi il commento di testa di ogni file.
+        Sono script JavaScript: condividono lo scope globale e
+        un file può usare solo ciò che è stato dichiarato dagli script caricati
+        prima di esso. Per questo l'ordine è importante.
+
+        Vincoli principali:
+        - Leaflet, Chart.js e il client Socket.IO (servito dal server stesso
+          su /socket.io/) devono precedere tutto il resto.
+        - mapCore.js crea window.map, usata da tutti gli altri map*.js e da
+          dbview/mapImportManager.js.
+        - dashboard.js apre il socket (window.socket) ed è l'ultimo del gruppo
+          dashboard, perché usa le funzioni di tutti i file precedenti.
+        - dbview/analytics.js è l'ultimo in assoluto: collega i listener della
+          vista Analytics usando gli oggetti creati dagli altri analytics*.js.
     -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
