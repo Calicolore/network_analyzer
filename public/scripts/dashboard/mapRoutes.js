@@ -269,7 +269,8 @@ function updateMapTraceroute(data) {
         if (remoteIpOfSession === data.targetIp) {
             const hopLatLng = [data.lat, data.lon];
 
-            if (route.points.some(p => p[0] === hopLatLng[0] && p[1] === hopLatLng[1])) return;
+            // continue e non return: le altre sessioni verso lo stesso IP devono ricevere comunque l'hop
+            if (route.points.some(p => p[0] === hopLatLng[0] && p[1] === hopLatLng[1])) continue;
 
             route.lines.forEach(l => {
                 if (l._hitbox) liveLayerGroup.removeLayer(l._hitbox);

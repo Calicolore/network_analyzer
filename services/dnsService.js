@@ -2,9 +2,10 @@
  * ====================================================================================
  * SERVIZIO RISOLUZIONE PROCEDURALE DEGLI HOSTNAME (services/dnsService.js)
  * ====================================================================================
- * Identifica il nome della risorsa/sito dietro un IP remoto, combinando più fonti in
- * ordine di priorità (vedi resolveResourceDetails): DNS passivo sniffato, SNI del
- * ClientHello TLS o header Host: HTTP, reverse DNS, cache DNS di sistema Windows.
+ * Identifica il nome della risorsa/sito dietro una connessione, combinando più fonti in
+ * ordine di priorità (vedi resolveResourceDetails): SNI del ClientHello TLS o header
+ * Host: HTTP della connessione stessa, DNS passivo sniffato, cache DNS di sistema
+ * Windows, reverse DNS.
  * Fornisce anche l'euristica hardcoded di riconoscimento provider (detectProvider,
  * fallback sincrono di services/providerService.js) e il raggruppamento per famiglia
  * di dominio (getDomainFamily, tabella in services/domainFamilies.js).
@@ -19,9 +20,9 @@ const { findFamilyEntry } = require('./domainFamilies');
 
 // Cache e tabelle di stato
 const hostCache = new Map();         // Cache Reverse DNS
-const ipToDomainMap = new Map();     // Mappa IP -> Dominio da DNS/SNI
+const ipToDomainMap = new Map();     // Mappa IP -> Dominio da DNS/SNI (ultimo visto per quell'IP)
 const systemDnsCache = new Map();    // Mappa IP -> Dominio estratto da Windows DNS Cache
-const resolvedResourceCache = new Map(); // Cache finale dei dettagli per IP
+const connectionDomainMap = new Map(); // Mappa connessione (sessionId) -> Dominio dal suo SNI/Host
 
 /**
  * Normalizza un dominio al brand/sito principale a cui appartiene, se noto
@@ -359,23 +360,74 @@ function detectProvider(ip, hostName, subtitle) {
 }
 
 /**
+ * Proprietari noti dei server, riconosciuti dal suffisso del loro reverse DNS.
+ */
+const SERVER_OWNERS = [
+    { suffix: '1e100.net', owner: 'Google' },
+    { suffix: 'googleusercontent.com', owner: 'Google Cloud' },
+    { suffix: 'amazonaws.com', owner: 'Amazon AWS' },
+    { suffix: 'cloudfront.net', owner: 'Amazon CloudFront' },
+    { suffix: 'akamaitechnologies.com', owner: 'Akamai' },
+    { suffix: 'akamaiedge.net', owner: 'Akamai' },
+    { suffix: 'cdn77.com', owner: 'CDN77' },
+    { suffix: 'fastly.net', owner: 'Fastly' }
+];
+
+/**
+ * Etichetta leggibile per una connessione di cui si conosce solo il server, dal
+ * reverse DNS: "Server Google" per un proprietario noto, altrimenti "Server " seguito
+ * dal dominio principale del server (es. "Server telecomitalia.it").
+ *
+ * @param {string} serverName - Nome del server dal reverse DNS
+ * @param {string} rootDomain - Dominio principale del server (ultimi due livelli)
+ * @returns {string} Etichetta da usare come nome della risorsa
+ */
+function getServerLabel(serverName, rootDomain) {
+    const name = serverName.toLowerCase();
+    const known = SERVER_OWNERS.find(entry => name === entry.suffix || name.endsWith('.' + entry.suffix));
+    return `Server ${known ? known.owner : rootDomain}`;
+}
+
+/**
  * ====================================================================================
- * PIPELINE DI IDENTIFICAZIONE RISORSA (con cache dei risultati per IP)
+ * PIPELINE DI IDENTIFICAZIONE RISORSA (per singola connessione)
  * ====================================================================================
- * Prova in sequenza le fonti disponibili (dominio già noto, SNI/HTTP, reverse DNS,
- * cache di sistema) e si ferma alla prima che produce un nome valido — se una fonte
- * fallisce si passa alla successiva invece di arrendersi subito su "Risorsa Web".
+ * Usa la fonte più affidabile disponibile, in quest'ordine:
+ * 1) SNI/Host letto su QUESTA connessione: dice quale sito ha chiesto il client anche
+ *    quando lo stesso IP serve più servizi (gli IP di Google servono sia google.com
+ *    sia youtube.com);
+ * 2) dominio associato all'IP da un DNS osservato o dall'SNI di un'altra connessione;
+ * 3) cache DNS di sistema di Windows;
+ * 4) reverse DNS, la fonte più debole: spesso nomina il server e non il sito
+ *    (es. *.1e100.net per tutti i servizi Google).
+ * Il risultato non viene messo in cache: a ogni pacchetto si rileggono le Map
+ * aggiornate, così un SNI o un DNS arrivato dopo corregge un nome debole trovato prima.
+ * Costa poco, perché il reverse DNS ha già la sua cache (hostCache).
+ *
+ * Con il solo reverse DNS il nome mostrato è un'etichetta come "Server Google", e il
+ * nome grezzo del server va nel sottotitolo: un nome come "xx.1e100.net" sembrerebbe
+ * un sito, mentre dice solo di chi è il server. `nameSource` indica da quale fonte
+ * viene il nome, così il frontend può spiegarlo nella card.
  *
  * @param {string} remoteIp - IP remoto della connessione da identificare
  * @param {Buffer|null} [packetPayload] - Payload applicativo catturato (ClientHello TLS
  *   o richiesta HTTP), se disponibile per questo pacchetto
+ * @param {string|null} [connectionId] - Identificativo della connessione (sessionId di
+ *   app.js), con cui viene ricordato l'SNI letto su di essa
  * @returns {Promise<{hostName:string, resourceName:string, technicalSubtitle:string,
- *   provider:?string, flow:?string}>}
+ *   provider:?string, flow:?string, nameSource:string}>} `nameSource` vale 'sni'
+ *   (SNI/Host di questa connessione), 'ip' (DNS osservato o SNI di un'altra
+ *   connessione verso lo stesso IP), 'system-dns', 'reverse-dns' o 'none'
  */
-async function resolveResourceDetails(remoteIp, packetPayload = null) {
-    // Controllo immediato in cache per evitare rilavorazioni
-    if (resolvedResourceCache.has(remoteIp)) {
-        return resolvedResourceCache.get(remoteIp);
+async function resolveResourceDetails(remoteIp, packetPayload = null, connectionId = null) {
+    // L'SNI/Host del pacchetto corrente vale per questa connessione e, come indizio
+    // più debole, per le altre connessioni verso lo stesso IP che non l'hanno mostrato
+    if (packetPayload) {
+        const extractedDomain = normalizeDomain(extractSNIFromTLS(packetPayload) || extractHostFromHTTP(packetPayload));
+        if (isValidHostname(extractedDomain, remoteIp)) {
+            if (connectionId) connectionDomainMap.set(connectionId, extractedDomain);
+            ipToDomainMap.set(remoteIp, extractedDomain);
+        }
     }
 
     const rawHostName = await getHostName(remoteIp);
@@ -400,93 +452,66 @@ async function resolveResourceDetails(remoteIp, packetPayload = null) {
         return subtitle;
     };
 
-    let resolvedDetails = {
-        hostName: remoteIp,
-        resourceName: "Risorsa Web",
-        technicalSubtitle: rawHostName !== remoteIp ? rawHostName : ""
-    };
-    let resolved = false;
+    const connectionDomain = connectionId ? connectionDomainMap.get(connectionId) : null;
+    const ipDomain = ipToDomainMap.get(remoteIp);
+    const sysDomain = systemDnsCache.get(remoteIp);
 
-    // 1. Dominio già associato a questo IP tramite DNS/SNI osservato in precedenza
-    if (isValidHostname(ipToDomainMap.get(remoteIp), remoteIp)) {
-        const directDomain = ipToDomainMap.get(remoteIp);
+    // Fonti 1-3: un dominio realmente richiesto dal client (SNI, DNS, cache di sistema)
+    let knownDomain = null;
+    let nameSource = 'none';
+    if (connectionDomain) {
+        knownDomain = connectionDomain;
+        nameSource = 'sni';
+    } else if (isValidHostname(ipDomain, remoteIp)) {
+        knownDomain = ipDomain;
+        nameSource = 'ip';
+    } else if (isValidHostname(sysDomain, remoteIp)) {
+        knownDomain = sysDomain;
+        nameSource = 'system-dns';
+    }
+
+    let resolvedDetails;
+    if (knownDomain) {
         resolvedDetails = {
-            hostName: directDomain,
-            resourceName: directDomain,
-            technicalSubtitle: sanitizeSubtitle(directDomain, rawHostName)
+            hostName: knownDomain,
+            resourceName: knownDomain,
+            technicalSubtitle: sanitizeSubtitle(knownDomain, rawHostName)
         };
-        resolved = true;
-    }
-
-    /**
-     * Se il payload non produce un dominio valido (frammentazione TLS, pacchetto senza
-     * SNI, ecc.) NON ci si ferma qui: si prosegue con i passi successivi invece di
-     * arrendersi subito su "Risorsa Web", perché reverse DNS o cache di sistema
-     * potrebbero comunque avere un nome buono.
-     */
-    // 2. SNI del ClientHello TLS, o header Host: di una richiesta HTTP in chiaro
-    if (!resolved && packetPayload) {
-        const extractedDomain = extractSNIFromTLS(packetPayload) || extractHostFromHTTP(packetPayload);
-        if (extractedDomain) {
-            const cleanedDomain = normalizeDomain(extractedDomain);
-            if (isValidHostname(cleanedDomain, remoteIp)) {
-                ipToDomainMap.set(remoteIp, cleanedDomain);
-                resolvedDetails = {
-                    hostName: cleanedDomain,
-                    resourceName: cleanedDomain,
-                    technicalSubtitle: sanitizeSubtitle(cleanedDomain, rawHostName)
-                };
-                resolved = true;
-            }
-        }
-    }
-
-    // 3. Reverse DNS (PTR) dell'IP remoto
-    if (!resolved && isValidHostname(rawHostName, remoteIp)) {
+    } else if (isValidHostname(rawHostName, remoteIp)) {
+        // Fonte 4: solo il nome del server dal reverse DNS
+        nameSource = 'reverse-dns';
         resolvedDetails = {
             hostName: rawHostName,
-            resourceName: rawHostName,
-            technicalSubtitle: getRootDomain(rawHostName)
+            resourceName: getServerLabel(rawHostName, getRootDomain(rawHostName)),
+            technicalSubtitle: rawHostName
         };
-        resolved = true;
+    } else {
+        resolvedDetails = {
+            hostName: remoteIp,
+            resourceName: "Risorsa Web",
+            technicalSubtitle: rawHostName !== remoteIp ? rawHostName : ""
+        };
     }
-
-    // 4. Cache DNS di sistema Windows, o euristica hardcoded per i blocchi IP noti di Google/YouTube
-    if (!resolved) {
-        const sysDomain = systemDnsCache.get(remoteIp);
-        if (isValidHostname(sysDomain, remoteIp)) {
-            ipToDomainMap.set(remoteIp, sysDomain);
-            resolvedDetails = {
-                hostName: sysDomain,
-                resourceName: sysDomain,
-                technicalSubtitle: getRootDomain(sysDomain)
-            };
-        } else if (
-            remoteIp.startsWith('142.251.') ||
-            remoteIp.startsWith('172.217.') ||
-            remoteIp.startsWith('142.250.') ||
-            (rawHostName && rawHostName.includes('1e100.net'))
-        ) {
-            resolvedDetails = {
-                hostName: "youtube.com",
-                resourceName: "youtube.com",
-                technicalSubtitle: "Google Infrastructure"
-            };
-        }
-    }
+    resolvedDetails.nameSource = nameSource;
 
     resolvedDetails.provider = detectProvider(remoteIp, resolvedDetails.hostName, resolvedDetails.technicalSubtitle);
     resolvedDetails.flow = getDomainFamily(resolvedDetails.hostName);
 
-    // Salva in cache se la risoluzione ha fornito un nome valido
-    if (resolvedDetails.resourceName !== "Risorsa Web" || resolvedDetails.hostName !== remoteIp) {
-        resolvedResourceCache.set(remoteIp, resolvedDetails);
-    }
-
     return resolvedDetails;
+}
+
+/**
+ * Dimentica il dominio letto dall'SNI di una connessione terminata, così
+ * connectionDomainMap non cresce all'infinito.
+ *
+ * @param {string} connectionId - sessionId della connessione da dimenticare
+ */
+function forgetConnection(connectionId) {
+    connectionDomainMap.delete(connectionId);
 }
 
 module.exports = {
     resolveResourceDetails,
-    recordDnsQuery
+    recordDnsQuery,
+    forgetConnection
 };

@@ -62,6 +62,83 @@ function updateSecurityBadge(badgeEl, level, label) {
 }
 
 // ================================================================================
+// FONTE DEL NOME E SUA SPIEGAZIONE
+// ================================================================================
+/**
+ * Affidabilità di ciascuna fonte del nome (campo `nameSource` dal backend,
+ * services/dnsService.js): più alta = più affidabile. Il titolo della card viene
+ * sostituito solo da un nome di fonte migliore, così non regredisce.
+ */
+const NAME_SOURCE_RANK = { sni: 3, ip: 2, 'system-dns': 2, 'reverse-dns': 1, none: 0 };
+
+const SNI_NOTE = 'SNI (Server Name Indication): il nome del sito che il browser invia in chiaro quando apre una connessione HTTPS.';
+
+/**
+ * Affidabilità del nome contenuto in un pacchetto. Senza `nameSource` (pacchetti di
+ * versioni precedenti) ripiega sul riconoscimento dei nomi generici.
+ *
+ * @param {object} data - Pacchetto ricevuto
+ * @returns {number} Valore di NAME_SOURCE_RANK
+ */
+function getNameRank(data) {
+    if (data.nameSource in NAME_SOURCE_RANK) return NAME_SOURCE_RANK[data.nameSource];
+    const n = (data.resourceName || '').toLowerCase();
+    const isGeneric = !n || n.includes('risorsa web') || n.includes('1e100.net') || n === data.remoteIp;
+    return isGeneric ? 0 : 2;
+}
+
+/**
+ * Causa da mostrare sotto il nome quando questo non viene dall'SNI della connessione.
+ *
+ * @param {object} data - Pacchetto ricevuto (nameSource, transport, remotePort)
+ * @returns {string|null} Frase con la causa, o null se il nome viene dall'SNI
+ */
+function describeNameSource(data) {
+    switch (data.nameSource) {
+        case 'sni':
+            return null;
+        case 'ip':
+            return "Nome dedotto dall'IP (DNS o altre connessioni): l'SNI di questa connessione non è stato visto.";
+        case 'system-dns':
+            return "Nome dalla cache DNS di Windows: l'SNI di questa connessione non è stato visto.";
+        case 'reverse-dns':
+        case 'none': {
+            const port = Number(data.remotePort);
+            const unknownSite = data.nameSource === 'reverse-dns'
+                ? ' Si conosce solo il server (reverse DNS), non il sito.'
+                : '';
+            if (data.transport === 'UDP' && port === 443) {
+                return `QUIC: l'SNI viaggia cifrato e l'analyzer non lo legge.${unknownSite}`;
+            }
+            if (data.transport === 'TCP' && (port === 443 || port === 8443)) {
+                return `SNI non visto: la connessione era probabilmente già aperta all'avvio dell'analyzer.${unknownSite}`;
+            }
+            return `Connessione senza TLS: non c'è un SNI da leggere.${unknownSite}`;
+        }
+        default:
+            return null;
+    }
+}
+
+/**
+ * Scrive (o svuota) sotto il titolo della card la causa del nome e la nota sull'SNI.
+ *
+ * @param {HTMLDivElement} sessionDiv - Card da aggiornare
+ * @param {object} data - Pacchetto da cui viene il nome attuale del titolo
+ */
+function updateNameNote(sessionDiv, data) {
+    const noteEl = sessionDiv._nameNoteEl;
+    if (!noteEl) return;
+
+    const cause = describeNameSource(data);
+    noteEl.hidden = !cause;
+    if (!cause) return;
+
+    noteEl.querySelector('.name-note-cause').textContent = `⚠ ${cause}`;
+    noteEl.querySelector('.name-note-sni').textContent = SNI_NOTE;
+}
+
+// ================================================================================
 // CREAZIONE ED AGGIORNAMENTO NODO CARD
 // ================================================================================
 /**
@@ -97,6 +174,10 @@ function createCardNode(data) {
                     title="Clicca sulla card per evidenziare la rotta sulla mappa">
                     ${data.resourceName || data.remoteIp}
                 </div>
+                <div class="name-note" hidden>
+                    <div class="name-note-cause"></div>
+                    <div class="name-note-sni"></div>
+                </div>
                 <div class="subtitle-container"></div>
                 <div style="color: #64748b; font-size: 0.75em; font-family: monospace;">
                     IP: ${data.remoteIp} ${countryBadge}${providerBadge}${flowBadge}${securityBadge}
@@ -117,6 +198,10 @@ function createCardNode(data) {
     sessionDiv._providerBadgeEl = sessionDiv.querySelector('.provider-badge');
     sessionDiv._flowBadgeEl = sessionDiv.querySelector('.flow-badge');
     sessionDiv._securityBadgeEl = sessionDiv.querySelector('.security-badge');
+    sessionDiv._nameNoteEl = sessionDiv.querySelector('.name-note');
+
+    sessionDiv._nameRank = getNameRank(data);
+    updateNameNote(sessionDiv, data);
 
     return sessionDiv;
 }
@@ -139,9 +224,10 @@ function updateBadge(badgeEl, value) {
 
 /**
  * Aggiorna titolo, sottotitolo DNS, contatore banda e badge di una card esistente.
- * Il titolo viene sostituito solo se quello attuale è "generico" (isGeneric, es. IP
- * nudo o dominio CDN) e il nuovo nome in arrivo è migliore, per non far "regredire"
- * una card che ha già un buon nome quando un pacchetto successivo porta un dato peggiore.
+ * Il titolo viene sostituito solo da un nome di fonte più affidabile (getNameRank),
+ * per non far "regredire" una card che ha già un buon nome. Tra nomi deboli di pari
+ * livello (etichette "Server ...", "Risorsa Web") vince il più recente, che di solito
+ * è più preciso (es. arriva il reverse DNS dopo i primi pacchetti).
  *
  * @param {HTMLDivElement} sessionDiv - Nodo card da aggiornare (con i riferimenti
  *   cachati da createCardNode)
@@ -151,21 +237,14 @@ function updateCardHeader(sessionDiv, data) {
     const titleDiv = sessionDiv._titleDiv;
     const subContainer = sessionDiv._subContainer;
 
-    const isGeneric = (name) => {
-        if (!name) return true;
-        const n = name.toLowerCase();
-        return n.includes('googleusercontent') || n.includes('akamai') ||
-               n.includes('amazonaws') || n.includes('1e100.net') ||
-               n.includes('risorsa web') || n === data.remoteIp;
-    };
-
     if (titleDiv) {
-        const currentTitle = titleDiv.textContent.trim();
-        const needsImprovement = isGeneric(currentTitle) || currentTitle === data.technicalSubtitle;
-        const incomingIsBetter = !isGeneric(data.resourceName);
+        const incomingRank = getNameRank(data);
+        const currentRank = sessionDiv._nameRank ?? 0;
 
-        if (needsImprovement && incomingIsBetter) {
+        if (incomingRank > currentRank || (incomingRank === currentRank && incomingRank <= 1)) {
             titleDiv.textContent = data.resourceName;
+            sessionDiv._nameRank = incomingRank;
+            updateNameNote(sessionDiv, data);
         }
     }
 
@@ -180,7 +259,10 @@ function updateCardHeader(sessionDiv, data) {
         const titleBase = getBaseDomain(currentTitle);
         const subBase = getBaseDomain(data.technicalSubtitle);
 
-        if (data.technicalSubtitle && data.technicalSubtitle !== currentTitle && (titleBase === subBase || titleBase === '')) {
+        // Con un'etichetta "Server ..." (fonte debole) il sottotitolo è il nome del server: va sempre mostrato
+        const titleIsLabel = sessionDiv._nameRank <= 1;
+
+        if (data.technicalSubtitle && data.technicalSubtitle !== currentTitle && (titleBase === subBase || titleBase === '' || titleIsLabel)) {
             subContainer.innerHTML = `<div class="technical-subtitle" style="color: #94a3b8; font-size: 0.85em; font-family: monospace; border-left: 2px solid #38bdf8; padding-left: 8px; margin-bottom: 4px;">${data.technicalSubtitle}</div>`;
         } else {
             subContainer.innerHTML = '';

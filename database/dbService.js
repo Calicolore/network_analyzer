@@ -135,14 +135,12 @@ const statusBuffer = new Map();
  * PREPARED STATEMENT: UPSERT DI UNA SESSIONE
  * ================================================================================
  * Inserisce una nuova sessione, o aggiorna quella esistente con lo stesso session_id
- * (stesso remote_ip:remote_port). L'identificazione della risorsa
- * (services/dnsService.js) può migliorare nel corso della vita di una sessione (es.
- * una risposta DNS arriva dopo i primi pacchetti): per questo `resource_name` viene
- * sostituito solo se il nuovo valore non è il placeholder generico "Risorsa
- * Web"/vuoto (altrimenti si perderebbe un nome già buono), mentre `host_name` viene
- * semplicemente aggiornato al valore più recente (mai peggiore: una volta risolto un
- * nome valido per un IP, dnsService.js lo mette in cache permanente e lo restituisce
- * identico per tutta la vita del processo).
+ * (remote_ip:remote_port:local_port, cioè una singola connessione). L'identificazione
+ * della risorsa (services/dnsService.js) può migliorare nel corso della vita di una
+ * sessione (es. arriva l'SNI o una risposta DNS dopo i primi pacchetti): per questo
+ * `resource_name` viene sostituito solo se il nuovo valore non è il placeholder
+ * generico "Risorsa Web"/vuoto (altrimenti si perderebbe un nome già buono), mentre
+ * `host_name` viene aggiornato al valore più recente.
  */
 const upsertStmt = db.prepare(`
     INSERT INTO sessions (
@@ -278,7 +276,7 @@ function upsertSession(sessionData) {
  * 'closed'/'idle' viene applicato SUBITO DOPO, nella stessa transazione, da statusStmt
  * (vedi executeBatchTransaction), sovrascrivendo correttamente il valore.
  *
- * @param {string} sessionId - Identificativo sessione (remoteIp:remotePort)
+ * @param {string} sessionId - Identificativo sessione (remoteIp:remotePort:localPort)
  * @param {string} status - Nuovo stato, es. 'active', 'idle', 'closed'
  */
 function updateSessionStatus(sessionId, status) {

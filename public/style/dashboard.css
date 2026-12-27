@@ -263,6 +263,24 @@
     color: #f87171 !important;
 }
 
+/* Causa del nome sotto il titolo, mostrata da updateNameNote() (uiCardHelpers.js)
+   solo quando il nome non viene dall'SNI della connessione */
+.name-note {
+    margin: 2px 0 4px;
+    font-size: 0.75em;
+    line-height: 1.35;
+}
+
+.name-note-cause {
+    color: #fbbf24;
+}
+
+/* Nota fissa che spiega cos'è l'SNI, più discreta della causa */
+.name-note-sni {
+    color: #64748b;
+    font-style: italic;
+}
+
 /* --- BARRA RICERCA E FILTRI LIVE --- */
 /* Ricerca dominio a sinistra, select dei filtri a destra; va a capo se manca spazio */
 .search-filter-bar {

@@ -83,17 +83,19 @@ function getNetworkDeviceIP() {
  * Converte la maschera di bit delle flag TCP in una stringa leggibile combinata da segni '+'.
  * 
  * @param {number} flags - Valore numerico o maschera di bit delle flag TCP
- * @returns {string} Stringa rappresentativa delle flag attive (es. "SYN+ACK", "ACK", "PSH+ACK")
+ * @returns {string} Stringa rappresentativa delle flag attive (es. "SYN+ACK", "ACK",
+ *   "PSH+ACK", "RST")
  */
 function translateFlags(flags) {
     const descriptions = [];
-    
+
     // Controllo tramite bitwise AND dei singoli bit di stato TCP
     if (flags & 0x02) descriptions.push("SYN");
     if (flags & 0x10) descriptions.push("ACK");
     if (flags & 0x08) descriptions.push("PSH");
     if (flags & 0x01) descriptions.push("FIN");
-    
+    if (flags & 0x04) descriptions.push("RST");
+
     return descriptions.join("+") || "ACK";
 }
 

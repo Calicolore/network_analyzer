@@ -72,15 +72,9 @@ socket.on('packet_batch', (packets) => {
         if (isLiveTrafficPaused()) return; // Ricontrollo: potremmo essere passati a import nel frattempo
 
         packets.forEach((data) => {
+            // Filtri e data-last-active della card li applica flushPacketBuffer() (uiPacketBuffer.js)
             if (typeof renderPacketCard === 'function') {
                 renderPacketCard(data);
-            }
-
-            const card = document.getElementById(data.sessionId);
-            if (card) {
-                const matchesFilter = !window.filterManager || window.filterManager.isPacketMatchingFilters(data);
-                card.style.display = matchesFilter ? '' : 'none';
-                card.setAttribute('data-last-active', Date.now());
             }
 
             if (typeof updateMapPacket === 'function') {

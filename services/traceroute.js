@@ -25,22 +25,38 @@ const geoip = require('geoip-lite');
 const { upsertHop } = require('../database/dbService');
 
 /**
- * Registro globale per evitare l'esecuzione di traceroute duplicati ed essere sicuri
- * di lanciare una sola analisi per ciascun IP di destinazione
+ * Hop trovati per ciascun IP di destinazione (targetIp -> hopData[]), riempito man mano
+ * che il traceroute procede. La presenza di un IP indica che il suo traceroute è già
+ * partito: ne viene eseguito uno solo per IP, anche se verso quell'IP si aprono molte
+ * connessioni (una sessione per connessione, vedi app.js).
  */
-const activeTraceroutes = new Set();
+const hopsByTarget = new Map();
 
 /**
- * Avvia ed esegue il comando traceroute del SO per un IP target
- * 
+ * Ritardo prima di rimandare gli hop già noti a una nuova sessione. Il primo pacchetto
+ * della sessione arriva al frontend con il batch successivo (ogni 100ms, app.js): gli
+ * hop inviati prima che la rotta esista sulla mappa verrebbero scartati.
+ */
+const HOP_REPLAY_DELAY_MS = 1000;
+
+/**
+ * Avvia il traceroute del SO verso un IP, oppure, se è già stato avviato, rimanda al
+ * frontend gli hop trovati finora per la nuova sessione verso quell'IP. Il frontend
+ * applica ogni hop a tutte le sessioni con quell'IP e scarta quelli già presenti.
+ *
  * @param {string} targetIp - Indirizzo IP di destinazione da tracciare
  * @param {object} io - Istanza di Socket.io Server per emettere gli eventi in tempo reale
  */
 function runNativeTraceroute(targetIp, io) {
-    // PASSO 1: Blocco dei processi concorrenti sullo stesso IP
-    if (activeTraceroutes.has(targetIp)) return;
+    // PASSO 1: Traceroute già avviato per questo IP: si rimandano solo gli hop noti
+    if (hopsByTarget.has(targetIp)) {
+        setTimeout(() => {
+            hopsByTarget.get(targetIp).forEach(hopData => io.emit('traceroute_hop', hopData));
+        }, HOP_REPLAY_DELAY_MS);
+        return;
+    }
 
-    activeTraceroutes.add(targetIp);
+    hopsByTarget.set(targetIp, []);
     console.log(`[TRACEROUTE] Avviato traceroute nativo verso ${targetIp}`);
     
     // PASSO 2: Rilevamento del sistema operativo per definire il comando nativo adeguato
@@ -96,6 +112,7 @@ function runNativeTraceroute(targetIp, io) {
                     };
 
                     // Invio immediato del nodo alla mappa nella dashboard (tempo reale)
+                    hopsByTarget.get(targetIp).push(hopData);
                     io.emit('traceroute_hop', hopData);
 
                     // Persistenza su DB: consente di ricostruire il percorso quando il DB viene esportato/importato
@@ -107,10 +124,9 @@ function runNativeTraceroute(targetIp, io) {
         }
     });
 
-    // PASSO 5: Chiusura e pulizia delle risorse al termine dell'analisi
+    // PASSO 5: Fine del traceroute (gli hop restano in hopsByTarget per le sessioni future)
     processStream.on('close', () => {
         console.log(`[TRACEROUTE] Concluso per ${targetIp}`);
-        activeTraceroutes.delete(targetIp);
     });
 }
 

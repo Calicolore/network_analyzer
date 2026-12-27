@@ -18,11 +18,11 @@ const geoip = require('geoip-lite');
 const { initSniffer } = require('./network/sniffer');
 const { startServer } = require('./server/webServer');
 const { generateRandomColor, getNetworkDeviceIP, translateFlags, isPrivateIp } = require('./utils/networkUtils');
-const { resolveResourceDetails, recordDnsQuery } = require('./services/dnsService');
+const { resolveResourceDetails, recordDnsQuery, forgetConnection } = require('./services/dnsService');
 const { getServiceName } = require('./services/portService');
 const { runNativeTraceroute } = require('./services/traceroute');
 const { enqueueProviderLookup, getCachedProvider } = require('./services/providerService');
-const { assessConnectionSecurity } = require('./services/securityService');
+const { assessConnectionSecurity, forgetSessionSecurity } = require('./services/securityService');
 const { upsertSession, updateSessionStatus, closeAllActiveSessions, updateSessionProvider } = require('./database/dbService');
 
 // ================================================================================
@@ -62,7 +62,25 @@ function getFullFormattedDateTime(rawTime) {
 const sessionColors = new Map();        // Traccia il colore univoco associato a ciascuna sessione (IP:Porta)
 const sessionTotalBytes = new Map();    // Traccia il volume di traffico accumulato in byte per ciascuna sessione
 const sessionLastSeen = new Map();      // Traccia l'ultimo timestamp (ms) di attività della sessione
-const sessionResourceNames = new Map(); // Traccia il nome della risorsa assegnata alla sessione
+const sessionResourceNames = new Map(); // Traccia nome della risorsa e sua fonte: { resourceName, nameSource }
+const idleNotifiedSessions = new Set(); // Sessioni già segnalate come inattive al frontend
+const closedSessions = new Map();       // Sessioni chiuse da FIN/RST -> istante (ms) della chiusura
+
+/**
+ * Libera la memoria di una sessione in tutti i servizi che tengono stato per sessionId.
+ * Non tocca closedSessions, che va gestita a parte.
+ *
+ * @param {string} sessionId - Sessione da dimenticare
+ */
+function forgetSession(sessionId) {
+    sessionColors.delete(sessionId);
+    sessionTotalBytes.delete(sessionId);
+    sessionLastSeen.delete(sessionId);
+    sessionResourceNames.delete(sessionId);
+    idleNotifiedSessions.delete(sessionId);
+    forgetConnection(sessionId);
+    forgetSessionSecurity(sessionId);
+}
 
 // Buffer backend per l'emissione in batch verso il client
 const packetBuffer = [];
@@ -110,7 +128,15 @@ initSniffer(myIp, async (packet) => {
     const localPort = isOutbound ? packet.srcPort : packet.dstPort;
     const remoteIp = isOutbound ? packet.dst : packet.src;
     const remotePort = isOutbound ? packet.dstPort : packet.srcPort;
-    const sessionId = `${remoteIp}:${remotePort}`;
+    /**
+     * Una sessione = una connessione reale (TCP o QUIC/UDP): la porta locale distingue le
+     * connessioni che il browser apre in parallelo verso lo stesso IP:porta. Senza di
+     * essa servizi diversi sullo stesso IP (google.com e youtube.com sui server Google)
+     * finirebbero nella stessa sessione con un solo nome, e il FIN di una connessione
+     * chiuderebbe anche le altre. IP e porta remota restano i primi due campi, perché il
+     * frontend li ricava con sessionId.split(':').
+     */
+    const sessionId = `${remoteIp}:${remotePort}:${localPort}`;
 
     /**
      * Esclude solo il traffico verso/da questo stesso server Express (dashboard+websocket):
@@ -118,6 +144,18 @@ initSniffer(myIp, async (packet) => {
      * usasse per coincidenza la stessa porta del webserver locale non va escluso per errore.
      */
     if (localPort === webPort) return;
+
+    /**
+     * Dopo FIN/RST arrivano ancora pochi pacchetti di chiusura (ACK, FIN dell'altro lato):
+     * vanno ignorati, altrimenti riaprirebbero la sessione appena chiusa (DB di nuovo
+     * 'active', card non più rossa). Fa eccezione un SYN senza ACK, cioè una connessione
+     * nuova che ha riusato la stessa porta locale.
+     */
+    if (closedSessions.has(sessionId)) {
+        const isNewTcpConnection = packet.type === 'TCP' && (packet.flags & 0x02) && !(packet.flags & 0x10);
+        if (!isNewTcpConnection) return;
+        closedSessions.delete(sessionId);
+    }
 
     // ================================================================================
     // FASE 3: REGISTRAZIONE SESSIONE, COLORE ED ESECUZIONE TRACEROUTE
@@ -153,14 +191,16 @@ initSniffer(myIp, async (packet) => {
     // ================================================================================
     // FASE 5: RISOLUZIONE DETTAGLI RISORSA (DNS, SNI TLS, PROVIDER)
     // ================================================================================
-    const { hostName, resourceName, technicalSubtitle, provider: detectedProvider, flow } = await resolveResourceDetails(remoteIp, packet.payload);
+    const { hostName, resourceName, technicalSubtitle, provider: detectedProvider, flow, nameSource } = await resolveResourceDetails(remoteIp, packet.payload, sessionId);
 
     // Se ip-api.com ha già risolto questo IP, il suo risultato ha priorità sull'euristica hardcoded
     const cachedProviderInfo = getCachedProvider(remoteIp);
     const provider = cachedProviderInfo ? cachedProviderInfo.providerLabel : detectedProvider;
 
     sessionLastSeen.set(sessionId, Date.now());
-    sessionResourceNames.set(sessionId, resourceName);
+    sessionResourceNames.set(sessionId, { resourceName, nameSource });
+    // Traffico ripreso: se la sessione era stata segnalata inattiva, potrà esserlo di nuovo
+    idleNotifiedSessions.delete(sessionId);
     
     // ================================================================================
     // FASE 6: IDENTIFICAZIONE SERVIZIO / PROTOCOLLO APPLICATIVO
@@ -182,7 +222,8 @@ initSniffer(myIp, async (packet) => {
     // ================================================================================
     // FASE 8: TRADUZIONE FLAG TCP E DIMENSIONE PACCHETTO
     // ================================================================================
-    const readableFlags = translateFlags(packet.flags);
+    // UDP non ha flag: senza questa distinzione translateFlags restituirebbe "ACK"
+    const readableFlags = packet.type === 'UDP' ? 'UDP' : translateFlags(packet.flags);
     /**
      * packet.size è sempre popolato per pacchetti TCP/UDP da network/sniffer.js
      * (i pacchetti DNS, unico caso privo di `size`, sono già gestiti ed usciti in FASE 1)
@@ -199,6 +240,8 @@ initSniffer(myIp, async (packet) => {
         remoteIp,
         hostName,
         resourceName,
+        nameSource,                 // da dove viene il nome: la card spiega la causa se non è un SNI
+        transport: packet.type,     // 'TCP' o 'UDP', serve alla card per spiegare perché manca l'SNI
         technicalSubtitle,
         provider,
         flow,
@@ -255,48 +298,54 @@ initSniffer(myIp, async (packet) => {
         // Aggiorna lo stato nel database
         updateSessionStatus(sessionId, 'closed');
 
-        // Pulizia delle mappe in memoria per liberare risorse
-        sessionColors.delete(sessionId);
-        sessionTotalBytes.delete(sessionId);
-        sessionLastSeen.delete(sessionId);
-        sessionResourceNames.delete(sessionId);
+        // La memoria si libera subito; il segno in closedSessions fa scartare i pacchetti di coda
+        forgetSession(sessionId);
+        closedSessions.set(sessionId, Date.now());
     }
 });
 
 // ================================================================================
-// PASSO 5: PULIZIA AUTOMATICA CONNESSIONI INATTIVE ("Risorsa Web")
+// PASSO 5: SESSIONI INATTIVE E PULIZIA DELLA MEMORIA
 // ================================================================================
-const IDLE_TIMEOUT_MS = 20 * 1000;    // Tempo max di inattività (20 secondi)
-const CLEANUP_CHECK_MS = 5 * 1000;    // Controllo ogni 5 secondi
+const IDLE_TIMEOUT_MS = 20 * 1000;          // Inattività dopo cui una risorsa anonima è segnalata "idle"
+const STALE_SESSION_MS = 10 * 60 * 1000;    // Inattività dopo cui una sessione viene dimenticata
+const CLOSED_GRACE_MS = 60 * 1000;          // Per quanto si scartano i pacchetti di coda dopo FIN/RST
+const CLEANUP_CHECK_MS = 5 * 1000;          // Controllo ogni 5 secondi
 
 setInterval(() => {
     const now = Date.now();
 
     for (const [sessionId, lastSeen] of sessionLastSeen.entries()) {
-        const resourceName = sessionResourceNames.get(sessionId) || '';
-        
-        // Individua risorse anonime/generiche
-        const isAnonymous = resourceName === 'Risorsa Web' || resourceName === '' || resourceName.includes('1e100.net');
-        const isIdle = (now - lastSeen) >= IDLE_TIMEOUT_MS;
+        const idleMs = now - lastSeen;
 
-        if (isAnonymous && isIdle) {
-            console.log(`[CLEANUP] Chiusa risorsa inattiva per timeout: ${sessionId} (${resourceName})`);
+        /**
+         * Le risorse senza il nome del sito (nessun nome, o solo il server dal reverse DNS)
+         * vengono segnalate inattive dopo 20s. I contatori restano: se il traffico
+         * riprende, i byte continuano a sommarsi invece di ripartire da zero.
+         */
+        const { resourceName = '', nameSource = 'none' } = sessionResourceNames.get(sessionId) || {};
+        const isAnonymous = nameSource === 'reverse-dns' || nameSource === 'none';
 
-            // Notifica il Frontend via Socket per aggiornare o ingrigire la card
+        if (isAnonymous && idleMs >= IDLE_TIMEOUT_MS && !idleNotifiedSessions.has(sessionId)) {
+            console.log(`[CLEANUP] Risorsa inattiva per timeout: ${sessionId} (${resourceName})`);
+            idleNotifiedSessions.add(sessionId);
+
+            // Notifica il Frontend via Socket per ingrigire la card
             io.emit('session_closed', {
                 sessionId,
                 reason: 'Idle Timeout'
             });
-
-            // Aggiorna lo stato nel database
             updateSessionStatus(sessionId, 'idle');
-
-            // Rimuovi le informazioni dalla memoria backend
-            sessionColors.delete(sessionId);
-            sessionTotalBytes.delete(sessionId);
-            sessionLastSeen.delete(sessionId);
-            sessionResourceNames.delete(sessionId);
         }
+
+        // Senza traffico da 10 minuti la connessione è finita senza FIN (tipico di UDP/QUIC)
+        if (idleMs >= STALE_SESSION_MS) {
+            forgetSession(sessionId);
+        }
+    }
+
+    for (const [sessionId, closedAt] of closedSessions.entries()) {
+        if (now - closedAt >= CLOSED_GRACE_MS) closedSessions.delete(sessionId);
     }
 }, CLEANUP_CHECK_MS);
 

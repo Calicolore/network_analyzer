@@ -93,6 +93,16 @@ function flushPacketBuffer() {
         // --- AGGIORNAMENTO TESTATA E BANDA ---
         updateCardHeader(sessionDiv, lastPacket);
 
+        /**
+         * Filtri e ultima attività vanno applicati qui, non all'arrivo del batch in
+         * dashboard.js: una card nuova nasce solo in questo flush (fino a 100ms dopo),
+         * quindi prima non esiste ancora e resterebbe visibile anche se non corrisponde
+         * ai filtri attivi, e senza data-last-active per la pulizia automatica.
+         */
+        const matchesFilter = !window.filterManager || window.filterManager.isPacketMatchingFilters(lastPacket);
+        sessionDiv.style.display = matchesFilter ? '' : 'none';
+        sessionDiv.setAttribute('data-last-active', Date.now());
+
         // --- INSERIMENTO RIGHE PACCHETTI IN BATCH ---
         const container = sessionDiv._containerEl;
         const linesFragment = document.createDocumentFragment();

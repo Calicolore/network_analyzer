@@ -117,7 +117,7 @@ function parseClientHelloVersion(buffer) {
  * HTTP (porta 80) sia HTTPS (porta 443), con un livello di sicurezza diverso per ciascuna
  * porta/sessione.
  *
- * @param {string} sessionId - Identificativo sessione (remoteIp:remotePort)
+ * @param {string} sessionId - Identificativo sessione (remoteIp:remotePort:localPort)
  * @param {number} remotePort - Porta remota della connessione
  * @param {Buffer|null} packetPayload - Payload applicativo catturato per questo
  *   pacchetto (ClientHello TLS), se disponibile
@@ -138,6 +138,17 @@ function assessConnectionSecurity(sessionId, remotePort, packetPayload) {
     return result;
 }
 
+/**
+ * Dimentica il livello di sicurezza di una sessione terminata, così securityCache
+ * non cresce all'infinito.
+ *
+ * @param {string} sessionId - Sessione da dimenticare
+ */
+function forgetSessionSecurity(sessionId) {
+    securityCache.delete(sessionId);
+}
+
 module.exports = {
-    assessConnectionSecurity
+    assessConnectionSecurity,
+    forgetSessionSecurity
 };

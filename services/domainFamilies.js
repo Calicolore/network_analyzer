@@ -20,8 +20,11 @@ const DOMAIN_FAMILIES = [
     { pattern: 'doubleclick.net', family: 'google', target: 'google.com' },
     { pattern: 'gvt1.com', family: 'google', target: 'google.com' },
     { pattern: 'gvt2.com', family: 'google', target: 'google.com' },
-    { pattern: '1e100.net', family: 'google', target: 'google.com' },
-    { pattern: 'googleusercontent.com', family: 'google', target: 'google.com' },
+    // 1e100.net è il reverse DNS di TUTTI i server Google (YouTube compreso): indica il
+    // server, non il sito, quindi non va forzato su google.com
+    { pattern: '1e100.net', family: 'google', target: null },
+    // Server Google Cloud affittati da terzi: il sito dietro non è Google
+    { pattern: 'googleusercontent.com', family: 'google-cloud', target: null },
     { pattern: 'googlevideo.com', family: 'google', target: 'youtube.com' },
     { pattern: 'ytimg.com', family: 'google', target: 'youtube.com' },
     { pattern: 'ggpht.com', family: 'google', target: 'youtube.com' },

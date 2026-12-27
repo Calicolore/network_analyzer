@@ -47,7 +47,7 @@ const SECURITY_LEVEL_COLORS = {
  * contestuale (datacenter noto, origine locale, o servizio noto sulla porta) e i
  * pulsanti Prec/Succ per navigare gli altri hop della stessa rotta.
  *
- * @param {string} sessionId - Identificativo sessione (remoteIp:remotePort) della rotta
+ * @param {string} sessionId - Identificativo sessione (remoteIp:remotePort:localPort) della rotta
  * @param {number} currentIndex - Indice di questo hop nella rotta (0 = sorgente)
  * @param {number} totalHops - Numero totale di hop nella rotta
  * @param {string} currentIp - IP di questo hop
