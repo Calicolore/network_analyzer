@@ -1,12 +1,13 @@
 /* ====================================================================
- * STILI VISTA DASHBOARD/MAPPA (live)
+ * STILI VISTA MAPPA (traffico live)
  * ====================================================================
- * Sezione connessioni attive, mappa Leaflet, grafico banda, barra di
- * ricerca/filtri live. Gli stili condivisi con la vista Analytics
- * (body, header, sidebar impostazioni, overlay) sono in general_style.css.
+ * Intestazioni di sezione, card delle connessioni e loro stati, mappa
+ * Leaflet, barra filtri live e grafico banda. Gli stili comuni alle
+ * due viste sono in general_style.css.
  * ==================================================================== */
 
-/* --- INTESTAZIONE SEZIONE CON BOTTONE --- */
+/* --- INTESTAZIONI DI SEZIONE --- */
+/* Titolo di sezione con il bottone Nascondi/Mostra subito accanto */
 .section-header {
     display: flex;
     align-items: center;
@@ -26,18 +27,20 @@
     padding: 0;
 }
 
-/* Intestazione del grafico banda: titolo e controlli a sinistra, toggle a destra */
+/* Variante del grafico banda: titolo e controlli a sinistra, toggle spinto a destra */
 .section-header.bandwidth-header {
     justify-content: space-between;
 }
 
+/* Titolo + selettore tipo grafico + testo Download/Upload, in fila */
 .section-title-group {
     display: flex;
     align-items: center;
     gap: 15px;
 }
 
-/* BOTTONE ACCORDION TENDINA */
+/* Bottone Nascondi/Mostra. Testo e freccia (▲/▼) li cambia il JS che gestisce
+   la sezione (bandwidthEngine.js per il grafico, uiCardHelpers.js per le card) */
 .accordion-btn {
     background: #1e293b;
     color: #38bdf8;
@@ -63,7 +66,9 @@
     transition: transform 0.3s ease;
 }
 
-/* STILI DASHBOARD E ANIMAZIONE CHIUSURA */
+/* --- CARD DELLE CONNESSIONI --- */
+/* Griglia delle card. max-height enorme invece di "none" perché il CSS non sa
+   animare da "none" a 0: serve alla transizione di chiusura di .collapsed */
 #dashboard {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(450px, 1fr));
@@ -74,7 +79,8 @@
     overflow: visible;
 }
 
-/* Stato nascosto/chiuso della dashboard */
+/* Griglia chiusa: .collapsed alternata da uiCardHelpers.js al click su
+   #toggle-dashboard-btn. Le card restano nel DOM e continuano ad aggiornarsi */
 #dashboard.collapsed {
     max-height: 0 !important;
     opacity: 0;
@@ -85,6 +91,8 @@
     pointer-events: none;
 }
 
+/* Card di una sessione. Il bordo superiore azzurro è lo stato normale:
+   gli stati successivi ne cambiano il colore */
 .session-card {
     background: #1e293b;
     border-radius: 8px;
@@ -103,7 +111,9 @@
     box-shadow: 0 6px 12px -2px rgba(56, 189, 248, 0.2);
 }
 
-/* HIGHLIGHT CARD SELEZIONATA */
+/* Card selezionata (bordo giallo, sollevata). mapHighlight.js la mette al click sulla
+   sua rotta o sulla card e la toglie al click sulla mappa. Gli !important su opacity
+   e filter la tengono ben visibile anche se la card è .idle-card */
 .session-card.highlighted-card {
     position: relative;
     z-index: 2;
@@ -114,18 +124,21 @@
     filter: none !important;
 }
 
-/* CARDS NON SELEZIONATE (SCURITE/DIMMED) — riservata all'evidenziazione mappa
-   (mapHighlight.js). Distinta da .idle-card (sessione inattiva per timeout,
-   vedi sotto): le due feature non condividono la stessa classe. */
+/* Tutte le altre card mentre una è selezionata: mapHighlight.js le scurisce per far
+   risaltare la selezione. uiCardHelpers.js la mette anche alle card nuove che arrivano
+   durante una selezione. Classe separata da .idle-card, così togliere la selezione
+   non cancella lo stato "inattiva" */
 .session-card.dimmed-card {
     opacity: 0.25 !important;
     filter: grayscale(60%);
 }
 
+/* Passandoci sopra una card scurita si schiarisce un po' */
 .session-card.dimmed-card:hover {
     opacity: 0.5 !important;
 }
 
+/* Riga titolo della card (nome risorsa, badge) */
 .session-header {
     font-size: 0.95rem;
     font-weight: bold;
@@ -135,6 +148,7 @@
     border-bottom: 1px solid #334155;
 }
 
+/* Elenco dei pacchetti della card, scrollabile dentro la card stessa */
 .packets-container {
     overflow-y: auto;
     flex-grow: 1;
@@ -142,12 +156,14 @@
     font-size: 11px;
 }
 
+/* Riga di un singolo pacchetto, aggiunta da uiPacketBuffer.js */
 .packet-line {
     padding: 4px 0;
     border-bottom: 1px solid #1e293b;
     white-space: nowrap;
 }
 
+/* Etichetta dei flag TCP (SYN, ACK, ...) dentro una riga pacchetto */
 .flags {
     display: inline-block;
     background: #334155;
@@ -157,6 +173,7 @@
     color: #cbd5e1;
 }
 
+/* Scrollbar sottile per l'elenco pacchetti (solo browser Chromium) */
 .packets-container::-webkit-scrollbar {
     width: 6px;
 }
@@ -165,7 +182,9 @@
     border-radius: 10px;
 }
 
-/* --- Contenitore Mappa Ridimensionabile --- */
+/* --- MAPPA --- */
+/* Riquadro della mappa. L'altezza iniziale è 650px. Trascinando .resize-handle,
+   mapCore.js la riscrive inline entro questi min/max */
 #map-container {
     position: relative;
     width: 100%;
@@ -181,6 +200,8 @@
     background-color: #111827;
 }
 
+/* Fascia trasparente sul bordo inferiore della mappa da trascinare per
+   ridimensionarla. z-index sopra i layer Leaflet per ricevere il mouse */
 .resize-handle {
     position: absolute;
     bottom: 0;
@@ -197,12 +218,14 @@
     background: rgba(56, 189, 248, 0.2);
 }
 
+/* Elemento in cui Leaflet disegna la mappa (mapCore.js) */
 #map {
     width: 100%;
     height: 100%;
     background-color: #111827;
 }
 
+/* Popup di Leaflet in tema scuro. !important per scavalcare gli stili di leaflet.css */
 .leaflet-popup-content-wrapper {
     background: #1e293b !important;
     color: #f1f5f9 !important;
@@ -217,6 +240,7 @@
     border: 1px solid #334155 !important;
 }
 
+/* Niente X nei popup: Leaflet li chiude già al click sulla mappa */
 .leaflet-popup-close-button {
     display: none !important;
 }
@@ -226,22 +250,21 @@
     line-height: 1.5 !important;
 }
 
-/* Assicura che i tracciati SVG trasparenti/invisibili intercettino comunque i click */
-.leaflet-interactive {
-    pointer-events: stroke !important;
-}
-
-/* CARD CON CONNESSIONE CHIUSA */
+/* --- STATI DELLE CARD --- */
+/* Connessione chiusa (bordo rosso). Messa da uiCardHelpers.markSessionClosed() quando
+   arriva un FIN/RST o la pulizia automatica delle impostazioni scatta. Tolta da
+   uiPacketBuffer.js se sulla stessa sessione arrivano nuovi pacchetti */
 .session-card.closed-card {
-    border-top-color: #ef4444 !important; /* Bordo rosso */
+    border-top-color: #ef4444 !important;
 }
 
-/* Facoltativo: se desideri che anche il titolo cambi colore quando la connessione è chiusa */
+/* Anche il titolo della card chiusa diventa rosso */
 .session-card.closed-card .res-title {
     color: #f87171 !important;
 }
 
-/* BARRA DI RICERCA E FILTRI */
+/* --- BARRA RICERCA E FILTRI LIVE --- */
+/* Ricerca dominio a sinistra, select dei filtri a destra; va a capo se manca spazio */
 .search-filter-bar {
     display: flex;
     flex-wrap: wrap;
@@ -255,6 +278,7 @@
     border: 1px solid #2a2e3d;
 }
 
+/* Il campo di ricerca prende tutto lo spazio lasciato libero dai filtri */
 .search-box {
     flex: 1;
     min-width: 250px;
@@ -276,6 +300,7 @@
     border-color: #2962ff;
 }
 
+/* Select Nazione / Servizio / Flusso + bottone Reset */
 .filter-dropdowns {
     display: flex;
     gap: 10px;
@@ -312,7 +337,9 @@
     background-color: #474f67;
 }
 
-/* --- GRAFICO TRAFFICO DI BANDA (BANDWIDTH CHART) --- */
+/* --- GRAFICO BANDA --- */
+/* Riquadro del grafico. bandwidthEngine.js lo nasconde/mostra (style.display)
+   con il bottone Nascondi/Mostra della sezione */
 .chart-container-box {
     background: #1e293b;
     border: 1px solid #334155;
@@ -323,17 +350,20 @@
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
 }
 
+/* Contenitore del canvas: Chart.js prende l'altezza da qui */
 .chart-wrapper {
     position: relative;
     width: 100%;
     height: 280px;
 }
 
+/* Coppia di bottoni Temporale / Per Connessione */
 .chart-view-selector {
     display: flex;
     gap: 5px;
 }
 
+/* Testo Download/Upload, riscritto ogni secondo da bandwidthFeed.js */
 .stats-text {
     color: #94a3b8;
     font-size: 0.9em;
@@ -351,6 +381,8 @@
     transition: all 0.2s ease;
 }
 
+/* Tipo di grafico attivo: bandwidthEngine.js sposta .active sul bottone cliccato.
+   L'hover usa lo stesso aspetto come anteprima */
 .btn-chart-type.active,
 .btn-chart-type:hover {
     background: #38bdf8;
@@ -359,7 +391,10 @@
     border-color: #38bdf8;
 }
 
-/* Schede inattive/timeout — distinta da .dimmed-card (evidenziazione mappa, vedi sopra) */
+/* --- ALTRI STATI DELLE CARD --- */
+/* Sessione inattiva (grigia e attenuata). Messa da uiCardHelpers.markSessionClosed()
+   quando il server chiude una sessione per "Idle Timeout" (20s senza traffico, solo
+   per le risorse senza nome). Tolta da uiPacketBuffer.js se tornano pacchetti */
 .session-card.idle-card {
     opacity: 0.5;
     border-color: #64748b !important;
@@ -367,14 +402,16 @@
     transition: all 0.3s ease;
 }
 
-/* --- PAUSA TRAFFICO LIVE (modalità DB Importato) --- */
-/* !important necessario: deve prevalere sempre sul display inline già gestito dai filtri,
-   così allo sblocco le card tornano a riflettere esattamente lo stato dei filtri di prima */
+/* Card live nascoste mentre è attivo un DB importato: uiImportedCards.js le mette in
+   pausa all'import e le riprende al ritorno in live. !important perché i filtri
+   live scrivono style.display inline. Così, alla ripresa, ogni card torna come la
+   lasciano i filtri */
 .session-card.paused-hidden {
     display: none !important;
 }
 
-/* --- CARD RICOSTRUITE DA UN DB IMPORTATO --- */
+/* Card ricostruita da un DB importato (bordo giallo tratteggiato), assegnata alla
+   creazione da uiImportedCards.js per distinguerla dalle card live */
 .session-card.imported-card {
     border-top-color: #facc15 !important;
     border-top-style: dashed;

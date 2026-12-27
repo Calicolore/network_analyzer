@@ -1,12 +1,12 @@
 /* ====================================================================
- * STILI GENERALI (validi per tutta la pagina)
+ * STILI GENERALI
  * ====================================================================
- * Regole di base (body, h1), cambio vista Mappa/Analytics, header e
- * sidebar impostazioni: elementi che stanno fuori da #view-live e
- * #view-analytics o che servono a entrambe le viste. Gli stili di una
- * sola vista sono in dashboard.css (Mappa) e analytics.css (Analytics).
+ * Regole valide in tutta la pagina: base, cambio vista, header e
+ * sidebar impostazioni. Gli stili delle singole viste sono in
+ * dashboard.css (Mappa) e analytics.css (Analytics).
  * ==================================================================== */
 
+/* --- BASE --- */
 body {
     font-family: system-ui, -apple-system, sans-serif;
     background-color: #0f172a;
@@ -22,12 +22,15 @@ h1 {
     margin-bottom: 30px;
 }
 
-/* --- CAMBIO VISTA (classi alternate da dbview/analytics.js) --- */
+/* --- CAMBIO VISTA --- */
+/* Nasconde la vista non attiva. Classe messa/tolta da dbview/analytics.js al click
+   su Mappa/Analytics: la vista resta nel DOM, così mappa e grafici non si ricreano */
 .spa-view.hidden {
     display: none;
 }
 
 /* --- HEADER --- */
+/* Barra in alto: titolo a sinistra, controlli a destra */
 .app-header {
     display: flex;
     justify-content: space-between;
@@ -45,13 +48,15 @@ h1 {
     padding: 0;
 }
 
+/* Gruppo dei controlli a destra (badge, import DB, navigazione, impostazioni) */
 .header-actions {
     display: flex;
     gap: 10px;
     align-items: center;
 }
 
-/* Background riscritto inline da dbview/analyticsImport.js al cambio modalità */
+/* Badge modalità: verde = Real Time. Con un DB importato analyticsImport.js
+   riscrive inline testo e background (arancione) e li ripristina al ritorno in live */
 #mode-status-badge {
     background: #10b981;
     color: white;
@@ -62,6 +67,7 @@ h1 {
     text-transform: uppercase;
 }
 
+/* Select dei DB importati + bottone "Torna a Real Time" affiancati */
 .import-controls {
     position: relative;
     display: flex;
@@ -69,7 +75,8 @@ h1 {
     gap: 5px;
 }
 
-/* Aperto via codice dall'opzione "__NEW__" di #select-imported-db */
+/* Input file mai visibile: analyticsImport.js lo apre via codice quando
+   si sceglie l'opzione "__NEW__" di #select-imported-db */
 #input-header-import-file {
     display: none;
 }
@@ -85,7 +92,8 @@ h1 {
     cursor: pointer;
 }
 
-/* Nascosto in Real Time: analyticsImport.js lo mostra con style.display = 'inline-block' */
+/* Nascosto in Real Time. analyticsImport.js lo mostra (style.display = 'inline-block')
+   quando si carica un DB importato e lo rinasconde al ritorno in live */
 #btn-reset-import {
     display: none;
     background: #ef4444;
@@ -98,6 +106,7 @@ h1 {
     font-size: 0.8em;
 }
 
+/* Aspetto comune dei bottoni Mappa, Analytics e Impostazioni */
 .header-btn {
     background: #334155;
     color: white;
@@ -108,17 +117,20 @@ h1 {
     font-weight: bold;
 }
 
+/* Solo i due bottoni di navigazione tra le viste */
 .nav-link {
     font-size: 0.9em;
 }
 
-/* Due classi: vince su .header-btn senza bisogno di !important */
+/* Bottone della vista attiva, evidenziato in blu. .active spostata da analytics.js
+   al cambio vista. Due classi: vince su .header-btn senza !important */
 .nav-link.active {
     background: #2563eb;
     color: #ffffff;
 }
 
 /* --- SIDEBAR IMPOSTAZIONI E OVERLAY --- */
+/* Velo scuro sotto la sidebar: invisibile e non cliccabile finché è chiusa */
 .overlay {
     position: fixed;
     top: 0;
@@ -133,11 +145,15 @@ h1 {
     transition: opacity 0.3s ease;
 }
 
+/* Sidebar aperta: settings.js aggiunge .active all'apertura e la toglie alla chiusura.
+   Diventa cliccabile perché un click sul velo chiude la sidebar */
 .overlay.active {
     opacity: 1;
     pointer-events: auto;
 }
 
+/* Pannello a destra, sopra l'overlay. Da chiuso è spostato fuori schermo
+   (translateX 100%), così può entrare con un'animazione */
 .sidebar {
     position: fixed;
     top: 0;
@@ -157,10 +173,12 @@ h1 {
     color: #f8fafc;
 }
 
+/* Sidebar visibile: .open messa da settings.js insieme a .overlay.active */
 .sidebar.open {
     transform: translateX(0);
 }
 
+/* Titolo "Impostazioni" e X di chiusura sulla stessa riga */
 .sidebar-header {
     display: flex;
     justify-content: space-between;
@@ -176,6 +194,7 @@ h1 {
     color: #38bdf8;
 }
 
+/* X di chiusura della sidebar */
 .close-btn {
     background: transparent;
     border: none;
@@ -193,6 +212,7 @@ h1 {
     background: #334155;
 }
 
+/* Riquadro di una singola impostazione */
 .setting-item {
     background: #1e293b;
     padding: 12px 15px;
@@ -200,6 +220,7 @@ h1 {
     border: 1px solid #334155;
 }
 
+/* Riga "Pulizia automatica": testo a sinistra, checkbox a destra, tutta cliccabile */
 .setting-toggle {
     display: flex;
     align-items: center;
@@ -207,7 +228,8 @@ h1 {
     cursor: pointer;
 }
 
-/* Nascosto finché la pulizia automatica è spenta: settings.js lo mostra con style.display = 'block' */
+/* Campo del timeout, nascosto finché la pulizia automatica è spenta: settings.js
+   lo mostra/nasconde (style.display) a ogni cambio della checkbox */
 #timeout-container {
     display: none;
     margin-top: 15px;
