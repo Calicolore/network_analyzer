@@ -6,42 +6,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Network Analyzer - Real Time &amp; Analytics</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="/style/shared.css">
+    <link rel="stylesheet" href="/style/general_style.css">
     <link rel="stylesheet" href="/style/dashboard.css">
     <link rel="stylesheet" href="/style/analytics.css">
-    <!--
-        Classi usate da dbview/analytics.js per il cambio vista Mappa/Analytics:
-        .hidden sulla vista non attiva, .active sul bottone di navigazione selezionato.
-        Il !important su .nav-link.active serve perché i bottoni hanno il background
-        scritto nello style inline, che altrimenti vincerebbe sulla classe.
-    -->
-    <style>
-        .spa-view.hidden {
-            display: none !important;
-        }
-
-        .nav-link.active {
-            background: #2563eb !important;
-            color: #ffffff !important;
-        }
-    </style>
 </head>
 
 <body>
 
     <!-- Header: sempre visibile, indipendente dalla vista attiva -->
-    <header
-        style="display: flex; justify-content: space-between; align-items: center; padding: 10px 20px; background: #0f172a; color: white;">
-        <h1 style="margin: 0; font-size: 1.5em; border: none; padding: 0;">Network Analyzer</h1>
+    <header class="app-header">
+        <h1>Network Analyzer</h1>
 
-        <div style="display: flex; gap: 10px; align-items: center;">
+        <div class="header-actions">
             <!--
                 Testo e colore di default = modalità Real Time. dbview/analyticsImport.js
                 li sovrascrive con il nome del file quando si carica un DB importato
                 e li ripristina in resetToLiveMode().
             -->
-            <span id="mode-status-badge"
-                style="background: #10b981; color: white; padding: 5px 10px; border-radius: 12px; font-size: 0.8em; font-weight: bold; text-transform: uppercase;">
+            <span id="mode-status-badge">
                 🔴 REAL TIME
             </span>
 
@@ -52,18 +34,16 @@
                 come nuova opzione della select, così si può tornare a un DB già caricato
                 senza reimportarlo.
             -->
-            <div style="position: relative; display: flex; align-items: center; gap: 5px;">
-                <input type="file" id="input-header-import-file" accept=".json" style="display: none;">
+            <div class="import-controls">
+                <input type="file" id="input-header-import-file" accept=".json">
 
-                <select id="select-imported-db"
-                    style="background: #334155; color: white; border: 1px solid #475569; padding: 6px 10px; border-radius: 6px; font-size: 0.85em; font-weight: bold; cursor: pointer;">
+                <select id="select-imported-db">
                     <option value="" disabled selected>📂 DB Importati</option>
                     <option value="__NEW__">➕ Importa nuovo DB (JSON)...</option>
                 </select>
 
                 <!-- Nascosto in Real Time, mostrato solo mentre è attivo un DB importato -->
-                <button id="btn-reset-import"
-                    style="display: none; background: #ef4444; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.8em;">
+                <button id="btn-reset-import">
                     ✖ Torna a Real Time
                 </button>
             </div>
@@ -75,17 +55,14 @@
                 map.invalidateSize(), perché Leaflet non ricalcola da solo le dimensioni
                 di un contenitore rimasto nascosto.
             -->
-            <button id="nav-btn-live" class="nav-link active"
-                style="background: #334155; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.9em;">
+            <button id="nav-btn-live" class="header-btn nav-link active">
                 🌐 Mappa
             </button>
-            <button id="nav-btn-analytics" class="nav-link"
-                style="background: #334155; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.9em;">
+            <button id="nav-btn-analytics" class="header-btn nav-link">
                 📊 Analytics
             </button>
             <!-- Apre la sidebar #settings-sidebar (dashboard/settings.js) -->
-            <button id="open-settings-btn"
-                style="background: #334155; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: bold;">
+            <button id="open-settings-btn" class="header-btn">
                 ⚙️ Impostazioni
             </button>
         </div>
@@ -108,7 +85,7 @@
             #map-resize-handle si cambia l'altezza di #map-container (tra 200px e
             l'85% della finestra).
         -->
-        <div id="map-container" style="margin-top: 20px;">
+        <div id="map-container">
             <div id="map"></div>
             <div id="map-resize-handle" class="resize-handle"></div>
         </div>
@@ -118,17 +95,16 @@
             di grafico Chart.js sullo stesso canvas, il toggle collassa #bandwidth-container.
             Il testo Download/Upload è aggiornato ogni secondo da bandwidthFeed.js.
         -->
-        <div class="section-header" style="display: flex; justify-content: space-between; align-items: center;">
-            <div style="display: flex; align-items: center; gap: 15px;">
-                <h2 style="margin: 0;">📊 Consumo di Banda</h2>
+        <div class="section-header bandwidth-header">
+            <div class="section-title-group">
+                <h2>📊 Consumo di Banda</h2>
 
-                <div class="chart-view-selector" style="display: flex; gap: 5px;">
+                <div class="chart-view-selector">
                     <button id="btn-chart-line" class="btn-chart-type active">📈 Temporale</button>
                     <button id="btn-chart-bar" class="btn-chart-type">📊 Per Connessione</button>
                 </div>
 
-                <span id="bandwidth-stats-text" class="stats-text"
-                    style="color: #94a3b8; font-size: 0.9em; font-weight: bold;">
+                <span id="bandwidth-stats-text" class="stats-text">
                     Download: 0.0 KB/s | Upload: 0.0 KB/s
                 </span>
             </div>
@@ -139,7 +115,7 @@
         </div>
 
         <div id="bandwidth-container" class="chart-container-box">
-            <div class="chart-wrapper" style="height: 280px; position: relative; width: 100%;">
+            <div class="chart-wrapper">
                 <canvas id="bandwidthChart"></canvas>
             </div>
         </div>
@@ -198,36 +174,24 @@
         analyticsUI.applyFiltersAndRender() a ogni cambio di filtro.
         I testi a zero presenti nel markup sono solo segnaposto fino al primo caricamento.
     -->
-    <div id="view-analytics" class="spa-view hidden" style="margin-top: 20px;">
+    <div id="view-analytics" class="spa-view hidden">
 
         <!-- KPI: valori scritti da dbview/analyticsUI.js -->
-        <div class="kpi-container"
-            style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 15px; margin-bottom: 20px;">
-            <div class="kpi-card"
-                style="background: #1e293b; padding: 15px; border-radius: 8px; border: 1px solid #334155;">
-                <span style="font-size: 0.85em; color: #94a3b8; display: block; font-weight: bold;">Connessioni</span>
-                <span id="kpi-connections"
-                    style="font-size: 1.6em; font-weight: bold; color: #38bdf8; display: block; margin-top: 5px;">0 /
-                    0</span>
-                <span id="kpi-percentage" style="font-size: 0.8em; color: #64748b; display: block; margin-top: 4px;">(0%
-                    del totale)</span>
+        <div class="kpi-container">
+            <div class="kpi-card">
+                <span class="kpi-label">Connessioni</span>
+                <span id="kpi-connections" class="kpi-value">0 / 0</span>
+                <span id="kpi-percentage" class="kpi-subtext">(0% del totale)</span>
             </div>
-            <div class="kpi-card"
-                style="background: #1e293b; padding: 15px; border-radius: 8px; border: 1px solid #334155;">
-                <span style="font-size: 0.85em; color: #94a3b8; display: block; font-weight: bold;">Traffico</span>
-                <span id="kpi-bandwidth"
-                    style="font-size: 1.6em; font-weight: bold; color: #10b981; display: block; margin-top: 5px;">0
-                    KB</span>
-                <span id="kpi-bandwidth-subtext"
-                    style="font-size: 0.8em; color: #64748b; display: block; margin-top: 4px;">0 B totali nel DB</span>
+            <div class="kpi-card">
+                <span class="kpi-label">Traffico</span>
+                <span id="kpi-bandwidth" class="kpi-value">0 KB</span>
+                <span id="kpi-bandwidth-subtext" class="kpi-subtext">0 B totali nel DB</span>
             </div>
-            <div class="kpi-card"
-                style="background: #1e293b; padding: 15px; border-radius: 8px; border: 1px solid #334155;">
-                <span style="font-size: 0.85em; color: #94a3b8; display: block; font-weight: bold;">Nazioni</span>
-                <span id="kpi-countries"
-                    style="font-size: 1.6em; font-weight: bold; color: #a855f7; display: block; margin-top: 5px;">0</span>
-                <span style="font-size: 0.8em; color: #64748b; display: block; margin-top: 4px;">nel subset
-                    filtrato</span>
+            <div class="kpi-card">
+                <span class="kpi-label">Nazioni</span>
+                <span id="kpi-countries" class="kpi-value">0</span>
+                <span class="kpi-subtext">nel subset filtrato</span>
             </div>
         </div>
 
@@ -237,23 +201,19 @@
             chiavi dei filtri: analyticsUI.updateChartDropdownOptions() disabilita l'opzione
             su cui è già attivo un filtro, perché darebbe una torta con una sola fetta.
         -->
-        <div class="chart-section"
-            style="background: #1e293b; padding: 20px; border-radius: 8px; border: 1px solid #334155; margin-bottom: 20px;">
-            <div
-                style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;">
-                <h3 style="margin: 0; color: #f8fafc; font-size: 1.1em;">📊 Analisi Ripartizione</h3>
-                <div style="display: flex; align-items: center; gap: 10px;">
-                    <label for="paramSelect" style="color: #94a3b8; font-size: 0.9em; font-weight: bold;">Raggruppa
-                        per:</label>
-                    <select id="paramSelect"
-                        style="background: #0f172a; color: white; border: 1px solid #334155; padding: 6px 12px; border-radius: 6px; font-size: 0.9em; cursor: pointer;">
+        <div class="chart-section">
+            <div class="chart-section-header">
+                <h3>📊 Analisi Ripartizione</h3>
+                <div class="chart-param-group">
+                    <label for="paramSelect">Raggruppa per:</label>
+                    <select id="paramSelect">
                         <option value="country">Nazione</option>
                         <option value="service">Servizio / Porta</option>
                         <option value="provider">Provider Cloud</option>
                     </select>
                 </div>
             </div>
-            <div style="height: 260px; position: relative; width: 100%; display: flex; justify-content: center;">
+            <div class="pie-chart-wrapper">
                 <canvas id="analyticsPieChart"></canvas>
             </div>
             <!--
@@ -261,9 +221,7 @@
                 escluse dalla torta perché non hanno un valore per il parametro scelto
                 (es. nazione "??").
             -->
-            <div id="undefined-stats-info"
-                style="margin-top: 15px; font-size: 0.85em; color: #94a3b8; text-align: center; border-top: 1px solid #334155; padding-top: 10px;">
-            </div>
+            <div id="undefined-stats-info"></div>
         </div>
 
         <!--
@@ -276,11 +234,11 @@
         -->
         <div class="filter-section">
             <h3>🔍 Selezione Filtri Database &amp; Esportazione</h3>
-            <p style="color: #94a3b8; font-size: 0.9em; margin-bottom: 10px;">
+            <p class="filter-description">
                 Filtra i record memorizzati nel Database SQLite per parametro o intervallo temporale.
             </p>
 
-            <div class="filter-controls" style="display: flex; flex-wrap: wrap; gap: 15px; align-items: flex-end;">
+            <div class="filter-controls">
                 <!--
                     "Sessione Corrente" = sessioni catturate dall'avvio attuale del server
                     (is_current_session). Nascosto con un DB importato, dove questa
@@ -288,8 +246,7 @@
                 -->
                 <div class="filter-group" id="group-view-scope">
                     <label for="select-view-scope">Ambito Dati</label>
-                    <select id="select-view-scope"
-                        style="background: #0f172a; color: white; border: 1px solid #334155; padding: 6px; border-radius: 6px;">
+                    <select id="select-view-scope" class="select-compact">
                         <option value="full">Tutto il DB</option>
                         <option value="current">Solo Sessione Corrente</option>
                     </select>
@@ -325,8 +282,7 @@
 
                 <div class="filter-group">
                     <label for="select-time-preset">Intervallo Temporale</label>
-                    <select id="select-time-preset"
-                        style="background: #0f172a; color: white; border: 1px solid #334155; padding: 6px; border-radius: 6px;">
+                    <select id="select-time-preset" class="select-compact">
                         <option value="all">Tutto lo storico</option>
                         <option value="1h">Ultima ora</option>
                         <option value="today">Oggi</option>
@@ -339,13 +295,12 @@
                     Mostrato solo con il preset "custom". Le date vengono lette solo al
                     click su "Applica", non a ogni modifica dei due campi.
                 -->
-                <div id="custom-date-group" class="filter-group" style="display: none;">
+                <div id="custom-date-group" class="filter-group">
                     <label>Inizio / Fine</label>
-                    <div style="display: flex; gap: 5px;">
+                    <div class="date-range-inputs">
                         <input type="datetime-local" id="input-date-start" class="date-picker-input">
                         <input type="datetime-local" id="input-date-end" class="date-picker-input">
-                        <button id="btn-apply-date-range" class="btn-back"
-                            style="padding: 6px 12px; background: #2563eb; color: white; border: none; border-radius: 4px; cursor: pointer;">Applica</button>
+                        <button id="btn-apply-date-range" class="btn-back">Applica</button>
                     </div>
                 </div>
 
@@ -354,17 +309,14 @@
                     dataset filtrato, "Intero Database" lo richiede di nuovo all'API.
                     Con un DB importato attivo si esporta sempre il dataset importato.
                 -->
-                <div class="filter-group" style="margin-left: auto;">
+                <div class="filter-group export-group">
                     <label for="export-scope-select">Esportazione Dati</label>
-                    <div style="display: flex; gap: 8px;">
-                        <select id="export-scope-select"
-                            style="background: #0f172a; color: white; border: 1px solid #334155; padding: 6px; border-radius: 6px; font-size: 0.85em;">
+                    <div class="export-controls">
+                        <select id="export-scope-select" class="select-compact">
                             <option value="current">Vista Corrente (Filtrata)</option>
                             <option value="full">Intero Database SQLite</option>
                         </select>
-                        <button id="btn-export-json"
-                            style="background: #6366f1; color: white; border: none; padding: 7px 14px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.85em;">📦
-                            Esporta JSON</button>
+                        <button id="btn-export-json">📦 Esporta JSON</button>
                     </div>
                 </div>
             </div>
@@ -373,9 +325,9 @@
                 Un chip rimovibile per ogni filtro attivo, aggiunto da
                 analyticsUI.renderFilterChips(). "Nessuno" è nascosto quando c'è almeno un chip.
             -->
-            <div class="active-filters-container" id="active-filters-box" style="margin-top: 15px;">
-                <span style="font-size: 0.85em; color: #94a3b8;">Filtri attivi:</span>
-                <em id="no-filters-text" style="color: #64748b; font-size: 0.85em;">Nessuno</em>
+            <div class="active-filters-container" id="active-filters-box">
+                <span class="active-filters-label">Filtri attivi:</span>
+                <em id="no-filters-text">Nessuno</em>
             </div>
         </div>
 
@@ -401,7 +353,7 @@
                 </thead>
                 <tbody id="connections-table-body">
                     <tr>
-                        <td colspan="8" style="text-align: center; color: #94a3b8;">Caricamento dati...</td>
+                        <td colspan="8" class="table-message-cell">Caricamento dati...</td>
                     </tr>
                 </tbody>
             </table>
@@ -412,29 +364,22 @@
             il valore iniziale di #select-page-limit come numero di righe per pagina,
             quindi l'option selezionata di default decide il limite iniziale.
         -->
-        <div class="pagination-bar"
-            style="display: flex; justify-content: space-between; align-items: center; background: #1e293b; padding: 12px 20px; border-radius: 8px; border: 1px solid #334155; margin-top: 15px; color: #94a3b8; font-size: 0.9em;">
+        <div class="pagination-bar">
             <div class="pagination-info">
-                Mostrando <span id="pag-start" style="color: white; font-weight: bold;">0</span> - <span id="pag-end"
-                    style="color: white; font-weight: bold;">0</span> di <span id="pag-total"
-                    style="color: #38bdf8; font-weight: bold;">0</span> connessioni
+                Mostrando <span id="pag-start">0</span> - <span id="pag-end">0</span>
+                di <span id="pag-total">0</span> connessioni
             </div>
-            <div class="pagination-controls" style="display: flex; align-items: center; gap: 12px;">
+            <div class="pagination-controls">
                 <label for="select-page-limit">Righe per pagina:</label>
-                <select id="select-page-limit"
-                    style="background: #0f172a; color: white; border: 1px solid #334155; padding: 5px 8px; border-radius: 4px;">
+                <select id="select-page-limit">
                     <option value="25">25</option>
                     <option value="50">50</option>
                     <option value="100">100</option>
                 </select>
 
-                <button id="btn-page-prev"
-                    style="background: #334155; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer;">&laquo;
-                    Prev</button>
-                <span id="page-current-indicator" style="color: white; font-weight: bold;">Pagina 1 di 1</span>
-                <button id="btn-page-next"
-                    style="background: #334155; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer;">Next
-                    &raquo;</button>
+                <button id="btn-page-prev">&laquo; Prev</button>
+                <span id="page-current-indicator">Pagina 1 di 1</span>
+                <button id="btn-page-next">Next &raquo;</button>
             </div>
         </div>
     </div>
@@ -454,19 +399,17 @@
         </div>
         <div class="sidebar-content">
             <div class="setting-item">
-                <label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer;">
+                <label class="setting-toggle">
                     <span>Pulizia automatica sessioni</span>
                     <input type="checkbox" id="auto-clean-toggle">
                 </label>
             </div>
 
-            <div id="timeout-container" class="setting-item" style="display: none; margin-top: 15px;">
-                <label for="cleanup-timeout"
-                    style="display: block; margin-bottom: 5px; font-size: 0.9em; color: #94a3b8;">
+            <div id="timeout-container" class="setting-item">
+                <label for="cleanup-timeout">
                     Timeout inattività (secondi):
                 </label>
-                <input type="number" id="cleanup-timeout" value="30" min="5" max="300"
-                    style="width: 100%; padding: 6px; background: #1e293b; border: 1px solid #334155; color: white; border-radius: 4px;">
+                <input type="number" id="cleanup-timeout" value="30" min="5" max="300">
             </div>
         </div>
     </aside>

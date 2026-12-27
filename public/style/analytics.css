@@ -1,11 +1,127 @@
 /* ====================================================================
- * ANALYTICS & FILTRI PAGE STYLES
+ * STILI VISTA ANALYTICS
  * ====================================================================
- * body e gli altri stili condivisi con la vista Dashboard sono in
- * shared.css. .header-bar (non più usato in index.html) è stato
- * rimosso; .btn-back resta perché usato dal bottone "Applica" del
- * filtro data personalizzato.
+ * KPI, grafico a torta, filtri ed esportazione, tabella sessioni e
+ * paginazione. Gli stili condivisi con la vista Mappa (body, header,
+ * sidebar impostazioni, overlay) sono in general_style.css.
  * ==================================================================== */
+
+#view-analytics {
+    margin-top: 20px;
+}
+
+/* KPI */
+.kpi-container {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 15px;
+    margin-bottom: 20px;
+}
+
+.kpi-card {
+    background: #1e293b;
+    padding: 15px;
+    border-radius: 8px;
+    border: 1px solid #334155;
+}
+
+.kpi-label {
+    display: block;
+    font-size: 0.85em;
+    color: #94a3b8;
+    font-weight: bold;
+}
+
+.kpi-value {
+    display: block;
+    margin-top: 5px;
+    font-size: 1.6em;
+    font-weight: bold;
+}
+
+.kpi-subtext {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.8em;
+    color: #64748b;
+}
+
+#kpi-connections {
+    color: #38bdf8;
+}
+
+#kpi-bandwidth {
+    color: #10b981;
+}
+
+#kpi-countries {
+    color: #a855f7;
+}
+
+/* GRAFICO A TORTA */
+.chart-section {
+    background: #1e293b;
+    padding: 20px;
+    border-radius: 8px;
+    border: 1px solid #334155;
+    margin-bottom: 20px;
+}
+
+.chart-section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 15px;
+}
+
+.chart-section-header h3 {
+    margin: 0;
+    color: #f8fafc;
+    font-size: 1.1em;
+}
+
+.chart-param-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.chart-param-group label {
+    color: #94a3b8;
+    font-size: 0.9em;
+    font-weight: bold;
+}
+
+#paramSelect {
+    background: #0f172a;
+    color: white;
+    border: 1px solid #334155;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 0.9em;
+    cursor: pointer;
+}
+
+.pie-chart-wrapper {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    height: 260px;
+}
+
+#undefined-stats-info {
+    margin-top: 15px;
+    padding-top: 10px;
+    border-top: 1px solid #334155;
+    font-size: 0.85em;
+    color: #94a3b8;
+    text-align: center;
+}
+
+/* Usato solo dal bottone "Applica" del filtro data personalizzato */
 
 .btn-back {
     background: #334155;
@@ -35,10 +151,17 @@
     margin-bottom: 5px;
 }
 
+.filter-description {
+    color: #94a3b8;
+    font-size: 0.9em;
+    margin-bottom: 10px;
+}
+
 .filter-controls {
     display: flex;
     flex-wrap: wrap;
     gap: 15px;
+    align-items: flex-end;
     margin-top: 15px;
 }
 
@@ -72,6 +195,56 @@
     border-color: #2563eb;
 }
 
+/* Select con padding ridotto rispetto a .filter-group select */
+.filter-group select.select-compact {
+    padding: 6px;
+}
+
+/* Mostrato da analytics.js con style.display = 'flex' quando il preset è "custom" */
+#custom-date-group {
+    display: none;
+}
+
+.date-range-inputs {
+    display: flex;
+    gap: 5px;
+}
+
+/* L'id serve a vincere anche su .btn-back:hover, che resta senza effetto su questo bottone */
+#btn-apply-date-range {
+    padding: 6px 12px;
+    background: #2563eb;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+/* ESPORTAZIONE */
+.export-group {
+    margin-left: auto;
+}
+
+.export-controls {
+    display: flex;
+    gap: 8px;
+}
+
+#export-scope-select {
+    font-size: 0.85em;
+}
+
+#btn-export-json {
+    background: #6366f1;
+    color: white;
+    border: none;
+    padding: 7px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 0.85em;
+}
+
 /* CHIPS FILTRI ATTIVI */
 .active-filters-container {
     display: flex;
@@ -79,6 +252,16 @@
     gap: 10px;
     margin-top: 15px;
     align-items: center;
+}
+
+.active-filters-label {
+    font-size: 0.85em;
+    color: #94a3b8;
+}
+
+#no-filters-text {
+    color: #64748b;
+    font-size: 0.85em;
 }
 
 .filter-chip {
@@ -137,6 +320,11 @@ tr:hover {
     background: #283548;
 }
 
+.table-message-cell {
+    text-align: center;
+    color: #94a3b8;
+}
+
 .badge-status {
     padding: 2px 8px;
     border-radius: 4px;
@@ -172,10 +360,29 @@ tr:hover {
     font-size: 0.9em;
 }
 
+.pagination-info span,
+#page-current-indicator {
+    color: white;
+    font-weight: bold;
+}
+
+#pag-total {
+    color: #38bdf8;
+}
+
 .pagination-controls {
     display: flex;
     align-items: center;
     gap: 12px;
+}
+
+.pagination-controls button {
+    background: #334155;
+    color: white;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 4px;
+    cursor: pointer;
 }
 
 .pagination-controls select {

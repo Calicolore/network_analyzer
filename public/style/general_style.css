@@ -1,0 +1,230 @@
+/* ====================================================================
+ * STILI GENERALI (validi per tutta la pagina)
+ * ====================================================================
+ * Regole di base (body, h1), cambio vista Mappa/Analytics, header e
+ * sidebar impostazioni: elementi che stanno fuori da #view-live e
+ * #view-analytics o che servono a entrambe le viste. Gli stili di una
+ * sola vista sono in dashboard.css (Mappa) e analytics.css (Analytics).
+ * ==================================================================== */
+
+body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background-color: #0f172a;
+    color: #f8fafc;
+    margin: 0;
+    padding: 20px;
+}
+
+h1 {
+    color: #38bdf8;
+    border-bottom: 2px solid #1e293b;
+    padding-bottom: 10px;
+    margin-bottom: 30px;
+}
+
+/* --- CAMBIO VISTA (classi alternate da dbview/analytics.js) --- */
+.spa-view.hidden {
+    display: none;
+}
+
+/* --- HEADER --- */
+.app-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 20px;
+    background: #0f172a;
+    color: white;
+}
+
+/* Annulla bordo e margini della regola h1 generale */
+.app-header h1 {
+    margin: 0;
+    font-size: 1.5em;
+    border: none;
+    padding: 0;
+}
+
+.header-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+/* Background riscritto inline da dbview/analyticsImport.js al cambio modalità */
+#mode-status-badge {
+    background: #10b981;
+    color: white;
+    padding: 5px 10px;
+    border-radius: 12px;
+    font-size: 0.8em;
+    font-weight: bold;
+    text-transform: uppercase;
+}
+
+.import-controls {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+/* Aperto via codice dall'opzione "__NEW__" di #select-imported-db */
+#input-header-import-file {
+    display: none;
+}
+
+#select-imported-db {
+    background: #334155;
+    color: white;
+    border: 1px solid #475569;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 0.85em;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+/* Nascosto in Real Time: analyticsImport.js lo mostra con style.display = 'inline-block' */
+#btn-reset-import {
+    display: none;
+    background: #ef4444;
+    color: white;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 0.8em;
+}
+
+.header-btn {
+    background: #334155;
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.nav-link {
+    font-size: 0.9em;
+}
+
+/* Due classi: vince su .header-btn senza bisogno di !important */
+.nav-link.active {
+    background: #2563eb;
+    color: #ffffff;
+}
+
+/* --- SIDEBAR IMPOSTAZIONI E OVERLAY --- */
+.overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(2px);
+    z-index: 9998;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+}
+
+.overlay.active {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.sidebar {
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: 320px;
+    height: 100vh;
+    background: #0f172a;
+    border-left: 1px solid #334155;
+    box-shadow: -5px 0 25px rgba(0, 0, 0, 0.5);
+    z-index: 9999;
+    transform: translateX(100%);
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    display: flex;
+    flex-direction: column;
+    padding: 20px;
+    box-sizing: border-box;
+    color: #f8fafc;
+}
+
+.sidebar.open {
+    transform: translateX(0);
+}
+
+.sidebar-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #334155;
+    padding-bottom: 15px;
+    margin-bottom: 20px;
+}
+
+.sidebar-header h3 {
+    margin: 0;
+    font-size: 1.2em;
+    color: #38bdf8;
+}
+
+.close-btn {
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    font-size: 1.8em;
+    cursor: pointer;
+    line-height: 1;
+    padding: 0 5px;
+    border-radius: 4px;
+    transition: color 0.2s, background 0.2s;
+}
+
+.close-btn:hover {
+    color: #f1f5f9;
+    background: #334155;
+}
+
+.setting-item {
+    background: #1e293b;
+    padding: 12px 15px;
+    border-radius: 8px;
+    border: 1px solid #334155;
+}
+
+.setting-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+}
+
+/* Nascosto finché la pulizia automatica è spenta: settings.js lo mostra con style.display = 'block' */
+#timeout-container {
+    display: none;
+    margin-top: 15px;
+}
+
+#timeout-container label {
+    display: block;
+    margin-bottom: 5px;
+    font-size: 0.9em;
+    color: #94a3b8;
+}
+
+#cleanup-timeout {
+    width: 100%;
+    padding: 6px;
+    background: #1e293b;
+    border: 1px solid #334155;
+    color: white;
+    border-radius: 4px;
+}

@@ -27,19 +27,52 @@ map.createPane('hitboxPane');
 map.getPane('hitboxPane').style.zIndex = 650;
 map.getPane('hitboxPane').style.pointerEvents = 'auto';
 
-// Tile Layer CartoDB
-L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
-    subdomains: 'abcd',
-    maxZoom: 20,
-    minZoom: 2,
-    noWrap: true
+/**
+ * ====================================================================================
+ * SFONDO MAPPA (tile Esri World Dark Gray)
+ * ====================================================================================
+ * Due layer sovrapposti dello stesso servizio Esri, gratuito e senza API key: la base
+ * scura senza scritte e, aggiunto dopo per restare sopra, il layer con i nomi di stati
+ * e città. Sostituisce CARTO dark_all, che ora risponde con un'immagine
+ * "API KEY REQUIRED" al posto delle tile. Esri ha tile fino al livello di zoom 16.
+ *
+ * `bounds` è necessario: con noWrap Leaflet chiede comunque le tile fuori dal mondo
+ * (es. x = -1), ed Esri per quelle risponde con un riquadro "Map data not yet
+ * available" invece di una tile vuota.
+ */
+const WORLD_BOUNDS = L.latLngBounds(L.latLng(-89.98, -180), L.latLng(89.98, 180));
+const ESRI_DARK_GRAY_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas';
+const tileOptions = {
+    maxZoom: 16,
+    noWrap: true,
+    bounds: WORLD_BOUNDS
+};
+
+L.tileLayer(`${ESRI_DARK_GRAY_URL}/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}`, {
+    ...tileOptions,
+    attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ'
 }).addTo(map);
 
-// Confini massimi
-const southWest = L.latLng(-89.98, -180);
-const northEast = L.latLng(89.98, 180);
-map.setMaxBounds(L.latLngBounds(southWest, northEast));
+L.tileLayer(`${ESRI_DARK_GRAY_URL}/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}`, tileOptions).addTo(map);
+
+map.setMaxBounds(WORLD_BOUNDS);
+
+/**
+ * Imposta lo zoom minimo più basso al quale il mondo copre ancora tutta la larghezza
+ * del riquadro mappa, così dezoomando non compaiono mai fasce vuote ai lati. A zoom z
+ * il mondo è largo 256 * 2^z pixel. Ricalcolato a ogni 'resize' della mappa (finestra
+ * ridimensionata, o invalidateSize() al ritorno sulla vista Mappa).
+ */
+function updateMinZoomToFitWidth() {
+    const TILE_SIZE = 256;
+    const width = map.getSize().x;
+    if (width === 0) return; // vista Mappa nascosta: nessuna larghezza da misurare
+
+    map.setMinZoom(Math.max(2, Math.ceil(Math.log2(width / TILE_SIZE))));
+}
+
+updateMinZoomToFitWidth();
+map.on('resize', updateMinZoomToFitWidth);
 
 /**
  * Espone l'istanza Leaflet ad altri moduli (es. analytics.js per invalidateSize, mapImportManager.js
