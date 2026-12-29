@@ -70,6 +70,7 @@ const NAME_SOURCE_LABELS = {
     ip: "DNS o altre connessioni verso lo stesso IP",
     'system-dns': 'Cache DNS di Windows',
     'reverse-dns': "Reverse DNS (PTR) dell'IP",
+    provider: "Proprietario dell'IP (ip-api.com)",
     none: 'Nessuna'
 };
 

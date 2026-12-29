@@ -193,11 +193,24 @@ initSniffer(myIp, async (packet) => {
     // ================================================================================
     // FASE 5: RISOLUZIONE DETTAGLI RISORSA (DNS, SNI TLS, PROVIDER)
     // ================================================================================
-    const { hostName, resourceName, technicalSubtitle, provider: detectedProvider, flow, nameSource } = await resolveResourceDetails(remoteIp, packet.payload, sessionId);
+    const resolved = await resolveResourceDetails(remoteIp, packet.payload, sessionId);
+    const { hostName, technicalSubtitle, provider: detectedProvider, flow } = resolved;
+    let { resourceName, nameSource } = resolved;
 
     // Se ip-api.com ha già risolto questo IP, il suo risultato ha priorità sull'euristica hardcoded
     const cachedProviderInfo = getCachedProvider(remoteIp);
     const provider = cachedProviderInfo ? cachedProviderInfo.providerLabel : detectedProvider;
+
+    /**
+     * Nessuna fonte ha dato un nome (né SNI, né DNS, né reverse DNS): invece di
+     * "Risorsa Web" si mostra almeno chi gestisce l'IP secondo ip-api.com, es.
+     * "Server Anthropic, PBC". Il risultato arriva in modo asincrono, quindi i primi
+     * pacchetti di una connessione nuova possono essere ancora "Risorsa Web".
+     */
+    if (nameSource === 'none' && cachedProviderInfo && cachedProviderInfo.providerLabel) {
+        resourceName = `Server ${cachedProviderInfo.providerLabel}`;
+        nameSource = 'provider';
+    }
 
     sessionLastSeen.set(sessionId, Date.now());
     sessionResourceNames.set(sessionId, { resourceName, nameSource });
@@ -242,7 +255,7 @@ initSniffer(myIp, async (packet) => {
         remoteIp,
         hostName,
         resourceName,
-        nameSource,                 // da dove viene il nome: la card spiega la causa se non è un SNI
+        nameSource,                 // da dove viene il nome ('sni', 'ip', 'system-dns', 'reverse-dns', 'provider', 'none'): la card spiega la causa se non è un SNI
         transport: packet.type,     // 'TCP' o 'UDP', serve alla card per spiegare perché manca l'SNI
         technicalSubtitle,
         provider,
@@ -321,12 +334,12 @@ setInterval(() => {
         const idleMs = now - lastSeen;
 
         /**
-         * Le risorse senza il nome del sito (nessun nome, o solo il server dal reverse DNS)
-         * vengono segnalate inattive dopo 20s. I contatori restano: se il traffico
-         * riprende, i byte continuano a sommarsi invece di ripartire da zero.
+         * Le risorse senza il nome del sito (nessun nome, o solo il server dal reverse DNS
+         * o dal provider) vengono segnalate inattive dopo 20s. I contatori restano: se il
+         * traffico riprende, i byte continuano a sommarsi invece di ripartire da zero.
          */
         const { resourceName = '', nameSource = 'none' } = sessionResourceNames.get(sessionId) || {};
-        const isAnonymous = nameSource === 'reverse-dns' || nameSource === 'none';
+        const isAnonymous = nameSource === 'reverse-dns' || nameSource === 'provider' || nameSource === 'none';
 
         if (isAnonymous && idleMs >= IDLE_TIMEOUT_MS && !idleNotifiedSessions.has(sessionId)) {
             console.log(`[CLEANUP] Risorsa inattiva per timeout: ${sessionId} (${resourceName})`);

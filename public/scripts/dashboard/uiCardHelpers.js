@@ -69,10 +69,11 @@ function updateSecurityBadge(badgeEl, level, label) {
 // ================================================================================
 /**
  * Affidabilità di ciascuna fonte del nome (campo `nameSource` dal backend,
- * services/dnsService.js): più alta = più affidabile. Il titolo della card viene
- * sostituito solo da un nome di fonte migliore, così non regredisce.
+ * services/dnsService.js e app.js): più alta = più affidabile. Il titolo della card
+ * viene sostituito solo da un nome di fonte migliore, così non regredisce. Reverse DNS
+ * e provider nominano entrambi solo il server, non il sito: stesso livello.
  */
-const NAME_SOURCE_RANK = { sni: 3, ip: 2, 'system-dns': 2, 'reverse-dns': 1, none: 0 };
+const NAME_SOURCE_RANK = { sni: 3, ip: 2, 'system-dns': 2, 'reverse-dns': 1, provider: 1, none: 0 };
 
 const SNI_NOTE = 'SNI (Server Name Indication): il nome del sito che il browser invia in chiaro quando apre una connessione HTTPS.';
 
@@ -105,11 +106,15 @@ function describeNameSource(data) {
         case 'system-dns':
             return "Nome dalla cache DNS di Windows: l'SNI di questa connessione non è stato visto.";
         case 'reverse-dns':
+        case 'provider':
         case 'none': {
             const port = Number(data.remotePort);
-            const unknownSite = data.nameSource === 'reverse-dns'
-                ? ' Si conosce solo il server (reverse DNS), non il sito.'
-                : '';
+            const unknownSiteBySource = {
+                'reverse-dns': ' Si conosce solo il server (reverse DNS), non il sito.',
+                provider: " Senza reverse DNS: il nome è chi gestisce l'IP secondo ip-api.com, non il sito.",
+                none: ''
+            };
+            const unknownSite = unknownSiteBySource[data.nameSource];
             if (data.transport === 'UDP' && port === 443) {
                 return `QUIC: l'SNI viaggia cifrato e l'analyzer non lo legge.${unknownSite}`;
             }
@@ -301,6 +306,21 @@ function applyProviderUpdate(payload) {
     document.querySelectorAll(`.session-card[data-ip="${targetIp}"]`).forEach(sessionDiv => {
         sessionDiv.dataset.provider = (payload.provider || '').toLowerCase();
         updateBadge(sessionDiv._providerBadgeEl, payload.provider);
+
+        /**
+         * Card ancora senza nome ("Risorsa Web"): prende subito l'etichetta dal provider,
+         * come farà il server dal pacchetto successivo (app.js). Serve alle connessioni
+         * che nel frattempo hanno smesso di mandare pacchetti, che altrimenti resterebbero
+         * senza nome. Si aggiorna anche l'ultimo pacchetto in sessionsMap (dashboard.js),
+         * da cui leggono filtri e pannello dettagli.
+         */
+        const lastPacket = typeof sessionsMap !== 'undefined' ? sessionsMap.get(sessionDiv.id) : null;
+        if (payload.provider && lastPacket && (sessionDiv._nameRank ?? 0) === 0) {
+            const updated = { ...lastPacket, resourceName: `Server ${payload.provider}`, nameSource: 'provider', provider: payload.provider };
+            sessionsMap.set(sessionDiv.id, updated);
+            updateCardHeader(sessionDiv, updated);
+            sessionDiv.dataset.domain = updated.resourceName.toLowerCase();
+        }
     });
 }
 
