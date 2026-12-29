@@ -157,10 +157,20 @@ function initSocketListener() {
     if (!socket) return;
     window.socket = socket;
 
-    socket.on('new_packet', (packet) => {
+    socket.on('packet_batch', (packets) => {
         // Pausa generale: mentre un DB è importato, il traffico live non viene elaborato
-        if (isImportedModeActive()) return;
+        if (isImportedModeActive() || !Array.isArray(packets)) return;
+        packets.forEach(accumulatePacketBytes);
+    });
 
+    /**
+     * Somma i byte di un pacchetto al secondo corrente del grafico "Temporale" e al
+     * totale della sua connessione nel grafico "Per Connessione".
+     *
+     * @param {object} packet - Pacchetto live ricevuto dentro 'packet_batch'
+     */
+    function accumulatePacketBytes(packet) {
+        if (!packet) return;
         const bytes = packet.size || packet.length || packet.len || packet.bytes || 0;
         const isUpload = packet.direction === '-->' || packet.isOutbound === true;
 
@@ -181,7 +191,7 @@ function initSocketListener() {
             const color = packet.sessionColor || generateRandomColor();
             liveConnectionColorMap.set(connName, color);
         }
-    });
+    }
 
     setInterval(() => {
         if (isImportedModeActive()) {

@@ -51,13 +51,14 @@ socket.on('home_location', (data) => {
 });
 
 /**
- * Gestione dei pacchetti in batch a 20 FPS
+ * Batch di pacchetti inviato dal server ogni 100ms. Qui si aggiornano solo i dati in
+ * memoria (ultimo pacchetto per sessione e valori dei filtri); card e mappa le
+ * aggiorna flushPacketBuffer() (uiPacketBuffer.js), che raggruppa per sessione.
  */
 socket.on('packet_batch', (packets) => {
     if (isLiveTrafficPaused()) return;
     if (!Array.isArray(packets) || packets.length === 0) return;
 
-    // 1. Aggiornamento dati in memoria (sincrono e veloce)
     packets.forEach((data) => {
         if (!data || !data.sessionId) return;
         sessionsMap.set(data.sessionId, data);
@@ -67,29 +68,8 @@ socket.on('packet_batch', (packets) => {
         }
     });
 
-    // 2. Render UI nel primo frame utile del browser per evitare reflow lag
-    requestAnimationFrame(() => {
-        if (isLiveTrafficPaused()) return; // Ricontrollo: potremmo essere passati a import nel frattempo
-
-        packets.forEach((data) => {
-            // Filtri e data-last-active della card li applica flushPacketBuffer() (uiPacketBuffer.js)
-            if (typeof renderPacketCard === 'function') {
-                renderPacketCard(data);
-            }
-
-            if (typeof updateMapPacket === 'function') {
-                updateMapPacket(data);
-            }
-        });
-    });
+    queuePackets(packets);
 });
-
-// Nota: 'new_packet' NON viene ascoltato qui. app.js emette ogni pacchetto sia dentro
-// 'packet_batch' sia singolarmente come 'new_packet' (per eventuali listener esterni),
-// ma per QUESTO modulo sono sempre lo stesso dato: un secondo listener che rifacesse
-// qui la stessa elaborazione duplicherebbe ogni riga nel log pacchetti delle card.
-// bandwidthFeed.js e dbview/analytics.js ascoltano invece 'new_packet' legittimamente,
-// perché non hanno un proprio handler 'packet_batch' con cui altrimenti duplicherebbero.
 
 socket.on('traceroute_hop', (data) => {
     if (isLiveTrafficPaused()) return;

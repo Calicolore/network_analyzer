@@ -55,7 +55,10 @@ function updateSecurityBadge(badgeEl, level, label) {
         badgeEl.style.display = 'none';
         return;
     }
-    badgeEl.textContent = `${style.icon} ${label}`;
+    const text = `${style.icon} ${label}`;
+    // Gira a ogni flush: se il badge mostra già questo livello non c'è niente da riscrivere
+    if (badgeEl.textContent === text && badgeEl.style.display === '') return;
+    badgeEl.textContent = text;
     badgeEl.style.background = style.bg;
     badgeEl.style.color = style.color;
     badgeEl.style.display = '';
@@ -214,12 +217,10 @@ function createCardNode(data) {
  */
 function updateBadge(badgeEl, value) {
     if (!badgeEl) return;
-    if (value) {
-        badgeEl.textContent = value;
-        badgeEl.style.display = '';
-    } else {
-        badgeEl.style.display = 'none';
-    }
+    // Riscrive solo ciò che cambia: la funzione gira a ogni flush per ogni card attiva
+    const display = value ? '' : 'none';
+    if (value && badgeEl.textContent !== value) badgeEl.textContent = value;
+    if (badgeEl.style.display !== display) badgeEl.style.display = display;
 }
 
 /**
@@ -262,16 +263,22 @@ function updateCardHeader(sessionDiv, data) {
         // Con un'etichetta "Server ..." (fonte debole) il sottotitolo è il nome del server: va sempre mostrato
         const titleIsLabel = sessionDiv._nameRank <= 1;
 
-        if (data.technicalSubtitle && data.technicalSubtitle !== currentTitle && (titleBase === subBase || titleBase === '' || titleIsLabel)) {
-            subContainer.innerHTML = `<div class="technical-subtitle" style="color: #94a3b8; font-size: 0.85em; font-family: monospace; border-left: 2px solid #38bdf8; padding-left: 8px; margin-bottom: 4px;">${data.technicalSubtitle}</div>`;
-        } else {
-            subContainer.innerHTML = '';
+        const showSubtitle = data.technicalSubtitle && data.technicalSubtitle !== currentTitle && (titleBase === subBase || titleBase === '' || titleIsLabel);
+        const subtitleText = showSubtitle ? data.technicalSubtitle : '';
+
+        // Ricostruisce il sottotitolo solo quando cambia, non a ogni flush
+        if (sessionDiv._subtitleText !== subtitleText) {
+            sessionDiv._subtitleText = subtitleText;
+            subContainer.innerHTML = subtitleText
+                ? `<div class="technical-subtitle" style="color: #94a3b8; font-size: 0.85em; font-family: monospace; border-left: 2px solid #38bdf8; padding-left: 8px; margin-bottom: 4px;">${subtitleText}</div>`
+                : '';
         }
     }
 
-    sessionDiv.setAttribute('data-kb', data.totalKB || 0);
-    if (sessionDiv._meterEl) {
-        sessionDiv._meterEl.innerText = `${data.totalKB || 0} KB Tot.`;
+    const kb = String(data.totalKB || 0);
+    if (sessionDiv.getAttribute('data-kb') !== kb) {
+        sessionDiv.setAttribute('data-kb', kb);
+        if (sessionDiv._meterEl) sessionDiv._meterEl.textContent = `${kb} KB Tot.`;
     }
 
     updateBadge(sessionDiv._providerBadgeEl, data.provider);
@@ -330,8 +337,27 @@ function sortCardsByUsage() {
         }
 
         if (needsReorder) {
-            cards.sort((a, b) => parseFloat(b.getAttribute('data-kb') || 0) - parseFloat(a.getAttribute('data-kb') || 0));
-            cards.forEach(card => targetDashboard.appendChild(card));
+            const sorted = cards.slice().sort((a, b) => parseFloat(b.getAttribute('data-kb') || 0) - parseFloat(a.getAttribute('data-kb') || 0));
+
+            /**
+             * Sposta solo le card fuori posto: spostare un nodo nel DOM ne azzera lo
+             * scroll interno, quindi le card spostate vengono riportate in fondo al log
+             * (dove le tiene flushPacketBuffer). Prima tutte le scritture, poi tutti gli
+             * scroll, così il layout si ricalcola una volta sola. Quelle fuori schermo le
+             * riporta in fondo l'IntersectionObserver di uiPacketBuffer.js quando rientrano.
+             */
+            const moved = [];
+            sorted.forEach((card, i) => {
+                const current = targetDashboard.children[i];
+                if (current !== card) {
+                    targetDashboard.insertBefore(card, current);
+                    if (card._onScreen) moved.push(card);
+                }
+            });
+            moved.forEach(card => {
+                const container = card._containerEl;
+                if (container) container.scrollTop = container.scrollHeight;
+            });
         }
 
         sortThrottleTimeout = null;

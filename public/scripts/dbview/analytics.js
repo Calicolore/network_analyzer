@@ -75,14 +75,51 @@ document.addEventListener('DOMContentLoaded', () => {
         }, RENDER_DEBOUNCE_MS);
     }
 
-    socket.on('new_packet', (packetData) => {
+    /**
+     * Indice session_id -> sessione di state.globalChartSessions, per trovare la sessione
+     * di un pacchetto senza scorrere tutto l'array (che contiene l'intero DB) a ogni
+     * pacchetto. L'array viene sostituito da loadSessionsData() e dall'import di un DB:
+     * in quel caso l'indice si ricostruisce da solo al primo uso.
+     */
+    let sessionIndex = new Map();
+    let indexedArray = null;
+
+    /**
+     * Restituisce la sessione con quell'id, ricostruendo l'indice se l'array è cambiato.
+     *
+     * @param {string} sessionId - Id della sessione cercata
+     * @returns {object|undefined} Sessione di state.globalChartSessions, se presente
+     */
+    function findGlobalSession(sessionId) {
+        if (indexedArray !== state.globalChartSessions) {
+            indexedArray = state.globalChartSessions;
+            sessionIndex = new Map(indexedArray.map(s => [s.session_id, s]));
+        }
+        return sessionIndex.get(sessionId);
+    }
+
+    socket.on('packet_batch', (packets) => {
         // Se siamo in modalità DB Importato, blocca l'inserimento dei pacchetti real-time
         if (exp && exp.isImportedMode) return;
+        if (!Array.isArray(packets) || packets.length === 0) return;
+
+        packets.forEach(applyLivePacket);
+        scheduleRender();
+    });
+
+    /**
+     * Aggiorna (o crea) in state.globalChartSessions la sessione di un pacchetto live,
+     * e aggiunge ai menu dei filtri gli eventuali valori nuovi.
+     *
+     * @param {object} packetData - Pacchetto live ricevuto dentro 'packet_batch'
+     */
+    function applyLivePacket(packetData) {
+        if (!packetData || !packetData.sessionId) return;
 
         const calculatedBytes = Math.round(parseFloat(packetData.totalKB || 0) * 1024) || packetData.size || 0;
 
         // 1. Aggiorna dataset globale per grafico e filtri
-        const existingGlobal = state.globalChartSessions.find(s => s.session_id === packetData.sessionId);
+        const existingGlobal = findGlobalSession(packetData.sessionId);
         if (existingGlobal) {
             existingGlobal.total_bytes = Math.max(existingGlobal.total_bytes || 0, calculatedBytes);
             existingGlobal.last_seen = packetData.time;
@@ -115,11 +152,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 is_current_session: true
             };
             state.globalChartSessions.unshift(newGlobalSession);
+            sessionIndex.set(newGlobalSession.session_id, newGlobalSession);
         }
 
         ui.updateDropdownsWithNewItem(packetData);
-        scheduleRender();
-    });
+    }
 
     /**
      * Aggancia gli hop di traceroute scoperti in tempo reale alle sessioni corrispondenti,
@@ -158,7 +195,7 @@ document.addEventListener('DOMContentLoaded', () => {
     socket.on('session_closed', (data) => {
         if (exp && exp.isImportedMode) return;
 
-        const existingGlobal = state.globalChartSessions.find(s => s.session_id === data.sessionId);
+        const existingGlobal = findGlobalSession(data.sessionId);
         if (existingGlobal) {
             existingGlobal.status = data.reason === 'Idle Timeout' ? 'idle' : 'closed';
         }

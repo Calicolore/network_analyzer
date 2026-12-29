@@ -104,6 +104,10 @@
     max-height: 400px;
     cursor: pointer;
     transition: opacity 0.25s ease, filter 0.25s ease, transform 0.2s ease, box-shadow 0.2s ease;
+    /* Le card fuori dallo schermo non vengono impaginate né disegnate (si aggiornano
+       comunque nel DOM); 300px è l'altezza stimata finché non tornano visibili */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 300px;
 }
 
 .session-card:hover {
@@ -152,6 +156,9 @@
 .packets-container {
     overflow-y: auto;
     flex-grow: 1;
+    /* Altezza fissa: le righe aggiunte da uiPacketBuffer.js non spostano niente fuori
+       dal riquadro, quindi il browser ricalcola solo il suo interno */
+    contain: strict;
     font-family: 'Cascadia Code', 'Courier New', monospace;
     font-size: 11px;
 }
@@ -170,7 +177,28 @@
     padding: 1px 4px;
     border-radius: 4px;
     margin: 0 5px;
-    color: #cbd5e1;
+    color: #94a3b8;
+    font-size: 0.8em;
+}
+
+/* Parti della riga pacchetto costruita da buildPacketLineHtml() (uiPacketBuffer.js) */
+.pl-time {
+    color: #64748b;
+    font-size: 0.85em;
+}
+
+.pl-dir {
+    font-weight: bold;
+    margin: 0 5px;
+}
+
+/* Direzione: rosso in uscita (-->), verde in entrata (<--) */
+.pl-out { color: #ef4444; }
+.pl-in  { color: #22c55e; }
+
+.pl-service {
+    color: #38bdf8;
+    font-weight: bold;
 }
 
 /* Scrollbar sottile per l'elenco pacchetti (solo browser Chromium) */

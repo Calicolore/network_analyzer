@@ -82,18 +82,20 @@ function forgetSession(sessionId) {
     forgetSessionSecurity(sessionId);
 }
 
-// Buffer backend per l'emissione in batch verso il client
-const packetBuffer = [];
-const FLUSH_INTERVAL_MS = 100; // Invia i pacchetti accumulati ogni 100ms
+/**
+ * Buffer backend per l'emissione in batch verso il client: ogni 100ms un solo
+ * messaggio 'packet_batch' con tutti i pacchetti accumulati, invece di un messaggio
+ * WebSocket per pacchetto. Tutti i listener client (dashboard.js, bandwidthFeed.js,
+ * dbview/analytics.js) ascoltano questo evento.
+ */
+let packetBuffer = [];
+const FLUSH_INTERVAL_MS = 100;
 
 setInterval(() => {
-    if (packetBuffer.length > 0) {
-        const batch = packetBuffer.splice(0, packetBuffer.length);
-        // Nome evento allineato al listener 'packet_batch' lato client (dashboard.js)
-        io.emit('packet_batch', batch);
-        // Retrocompatibilità per eventuali listener client che ascoltano eventi singoli
-        batch.forEach(pkt => io.emit('new_packet', pkt));
-    }
+    if (packetBuffer.length === 0) return;
+    const batch = packetBuffer;
+    packetBuffer = [];
+    io.emit('packet_batch', batch);
 }, FLUSH_INTERVAL_MS);
 
 // ================================================================================
