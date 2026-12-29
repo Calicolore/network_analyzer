@@ -84,10 +84,10 @@ function buildPacketLineHtml(p) {
         : `Port: ${p.remotePort} - ${p.service || 'Unknown'}`;
 
     return `<div class="packet-line">`
-        + `<span class="pl-time">${p.time || ''}</span>`
-        + `<span class="pl-dir ${directionClass}">${p.direction || '-->'}</span>`
-        + `<span class="flags">[${p.flags || ''}]</span>`
-        + `<span class="pl-service">${serviceDisplay}</span>`
+        + `<span class="pl-time">${escapeHtml(p.time)}</span>`
+        + `<span class="pl-dir ${directionClass}">${escapeHtml(p.direction || '-->')}</span>`
+        + `<span class="flags">[${escapeHtml(p.flags)}]</span>`
+        + `<span class="pl-service">${escapeHtml(serviceDisplay)}</span>`
         + `</div>`;
 }
 

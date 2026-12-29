@@ -36,9 +36,9 @@ const SECURITY_BADGE_STYLES = {
 function buildSecurityBadgeHtml(level, label) {
     const style = SECURITY_BADGE_STYLES[level];
     if (!style || !label) {
-        return `<span class="security-badge" style="display:none;"></span>`;
+        return `<span class="badge security-badge" style="display:none;"></span>`;
     }
-    return `<span class="security-badge" style="background:${style.bg}; color:${style.color}; padding:2px 6px; border-radius:4px; font-size:0.7em; margin-left:6px;">${style.icon} ${label}</span>`;
+    return `<span class="badge security-badge" style="background:${style.bg}; color:${style.color};">${style.icon} ${escapeHtml(label)}</span>`;
 }
 
 /**
@@ -146,7 +146,8 @@ function updateNameNote(sessionDiv, data) {
 // ================================================================================
 /**
  * Crea il nodo DOM di una nuova card di sessione: titolo, badge paese/provider/flow,
- * contatore banda e contenitore log pacchetti. Le sotto-parti vengono cachate come
+ * contatore banda, stato (il cui testo lo scrive il CSS in base alla classe della card)
+ * e contenitore log pacchetti. Le sotto-parti vengono cachate come
  * proprietà del nodo (`_titleDiv`, `_meterEl`, ecc.) per aggiornamenti successivi
  * rapidi senza dover ri-interrogare il DOM con `querySelector`.
  *
@@ -162,35 +163,36 @@ function createCardNode(data) {
         sessionDiv.classList.add('dimmed-card');
     }
 
-    const countryBadge = `<span style="background:#334155; padding:2px 6px; border-radius:4px; font-size:0.7em; margin-left:8px;">${data.country || 'N/A'}</span>`;
-    const providerBadgeStyle = 'background:#0f766e; color:#ecfdf5; padding:2px 6px; border-radius:4px; font-size:0.7em; margin-left:6px;';
-    const flowBadgeStyle = 'background:#4338ca; color:#e0e7ff; padding:2px 6px; border-radius:4px; font-size:0.7em; margin-left:6px;';
-    const providerBadge = `<span class="provider-badge" style="${providerBadgeStyle}${data.provider ? '' : ' display:none;'}">${data.provider || ''}</span>`;
-    const flowBadge = `<span class="flow-badge" style="${flowBadgeStyle}${data.flow ? '' : ' display:none;'}">${data.flow || ''}</span>`;
+    // Colore della rotta sulla mappa: la card lo usa per la striscia laterale (dashboard.css)
+    if (data.sessionColor) sessionDiv.style.setProperty('--session-color', data.sessionColor);
+
+    const hidden = (value) => value ? '' : ' style="display:none;"';
     const securityBadge = buildSecurityBadgeHtml(data.securityLevel, data.securityLabel);
 
+    // Nome, IP, provider ecc. arrivano dalla rete: escapeHtml (htmlUtils.js) li inserisce come testo
     sessionDiv.innerHTML = `
-        <div class="session-header" style="display: flex; justify-content: space-between; align-items: flex-start;">
-            <div style="display: flex; flex-direction: column; gap: 4px;">
-                <div class="res-title"
-                    style="color: #38bdf8; font-size: 1.1em; font-weight: bold; word-break: break-all;"
-                    title="Clicca sulla card per evidenziare la rotta sulla mappa">
-                    ${data.resourceName || data.remoteIp}
-                </div>
+        <div class="session-header">
+            <div class="card-main">
+                <div class="res-title" title="Clicca per evidenziare la rotta e aprire i dettagli">${escapeHtml(data.resourceName || data.remoteIp)}</div>
                 <div class="name-note" hidden>
                     <div class="name-note-cause"></div>
                     <div class="name-note-sni"></div>
                 </div>
                 <div class="subtitle-container"></div>
-                <div style="color: #64748b; font-size: 0.75em; font-family: monospace;">
-                    IP: ${data.remoteIp} ${countryBadge}${providerBadge}${flowBadge}${securityBadge}
+                <div class="card-meta">
+                    <span class="card-ip">IP: ${escapeHtml(data.remoteIp)}</span>
+                    <span class="badge badge-country">${escapeHtml(data.country || 'N/A')}</span>
+                    <span class="badge badge-provider provider-badge"${hidden(data.provider)}>${escapeHtml(data.provider)}</span>
+                    <span class="badge badge-flow flow-badge"${hidden(data.flow)}>${escapeHtml(data.flow)}</span>
+                    ${securityBadge}
                 </div>
             </div>
-            <div class="bandwidth-meter" style="text-align: right; color: #10b981; font-weight: bold; font-family: monospace; font-size: 0.9em; min-width: 110px;">
-                ${data.totalKB || 0} KB Tot.
+            <div class="card-side">
+                <div class="bandwidth-meter">${escapeHtml(data.totalKB || 0)} KB Tot.</div>
+                <span class="status-pill"></span>
             </div>
         </div>
-        <div class="packets-container" style="height: 150px; overflow-y: auto; margin: 10px 0; border-top: 1px solid #334155; padding-top: 5px; font-size: 0.85em;"></div>
+        <div class="packets-container"></div>
     `;
 
     // Caching riferimenti
@@ -270,7 +272,7 @@ function updateCardHeader(sessionDiv, data) {
         if (sessionDiv._subtitleText !== subtitleText) {
             sessionDiv._subtitleText = subtitleText;
             subContainer.innerHTML = subtitleText
-                ? `<div class="technical-subtitle" style="color: #94a3b8; font-size: 0.85em; font-family: monospace; border-left: 2px solid #38bdf8; padding-left: 8px; margin-bottom: 4px;">${subtitleText}</div>`
+                ? `<div class="technical-subtitle">${escapeHtml(subtitleText)}</div>`
                 : '';
         }
     }
@@ -387,6 +389,8 @@ function removeSessionCard(sessionId) {
 function markSessionClosed(sessionId, reason) {
     const sessionDiv = document.getElementById(sessionId);
     if (sessionDiv) {
+        // Letto dal pannello dettagli (connectionDetails.js) per spiegare la chiusura
+        sessionDiv.dataset.closeReason = reason || '';
         if (reason === 'Idle Timeout') {
             sessionDiv.classList.add('idle-card');
         } else {

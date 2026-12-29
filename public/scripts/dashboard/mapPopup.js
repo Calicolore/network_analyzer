@@ -72,18 +72,19 @@ function getHopPopupHTML(sessionId, currentIndex, totalHops, currentIp, currentC
         nameDisplay = isFirst ? "Mio PC" : currentIp;
     }
 
+    // Nome, sottotitolo, provider e IP arrivano dalla rete: escapeHtml (htmlUtils.js) li inserisce come testo
     const subtitleRow = (technicalSubtitle && technicalSubtitle !== nameDisplay)
-        ? `<span style="color: #94a3b8; font-size: 0.85em; display:block; margin-top: 2px;">DNS: ${technicalSubtitle}</span>`
+        ? `<span style="color: #94a3b8; font-size: 0.85em; display:block; margin-top: 2px;">DNS: ${escapeHtml(technicalSubtitle)}</span>`
         : "";
 
     // Riga Datacenter / Provider
     const providerRow = providerName
-        ? `<span style="color: #f59e0b; font-size: 0.9em; font-weight: bold; display:block; margin-top: 4px;">🏢 Provider: ${providerName}</span>`
+        ? `<span style="color: #f59e0b; font-size: 0.9em; font-weight: bold; display:block; margin-top: 4px;">🏢 Provider: ${escapeHtml(providerName)}</span>`
         : "";
 
     // Riga Sicurezza (solo sull'ultimo hop, la destinazione reale della connessione)
     const securityRow = securityLabel
-        ? `<span style="color: ${SECURITY_LEVEL_COLORS[securityLevel] || '#94a3b8'}; font-size: 0.9em; font-weight: bold; display:block; margin-top: 4px;">🔐 ${securityLabel}</span>`
+        ? `<span style="color: ${SECURITY_LEVEL_COLORS[securityLevel] || '#94a3b8'}; font-size: 0.9em; font-weight: bold; display:block; margin-top: 4px;">🔐 ${escapeHtml(securityLabel)}</span>`
         : "";
 
     // --- BOX DESCRIZIONE CONTESTUALE ---
@@ -106,12 +107,14 @@ function getHopPopupHTML(sessionId, currentIndex, totalHops, currentIp, currentC
     }
 
     const portRow = (!isFirst && remotePort)
-        ? `<span style="color: #38bdf8;">Porta: ${remotePort}</span><br>`
+        ? `<span style="color: #38bdf8;">Porta: ${escapeHtml(remotePort)}</span><br>`
         : "";
+
+    const safeName = escapeHtml(nameDisplay);
 
     let nameRow = '';
     if (isFirst) {
-        nameRow = `<span style="color: #cbd5e1;">Nome: ${nameDisplay}</span>`;
+        nameRow = `<span style="color: #cbd5e1;">Nome: ${safeName}</span>`;
     } else {
         /**
          * Un IP privato mostrato come "nome" (identificazione fallita per un hop sulla
@@ -120,13 +123,15 @@ function getHopPopupHTML(sessionId, currentIndex, totalHops, currentIp, currentC
          * non solo 192.168.x.x.
          */
         const isPrivateHostIp = /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[0-1])\.|127\.)/.test(nameDisplay);
-        const isDomain = nameDisplay.includes('.') && nameDisplay !== currentIp && !isPrivateHostIp;
+        // Solo un hostname vero (lettere, cifre, trattini e punti) diventa un link: il
+        // nome viene dalla rete e non deve poter costruire un indirizzo arbitrario
+        const isHostname = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(nameDisplay);
+        const isDomain = isHostname && nameDisplay !== currentIp && !isPrivateHostIp;
 
         if (isDomain) {
-            nameRow = `<span style="color: #cbd5e1;">Nome: <a href="https://${nameDisplay}" target="_blank" style="color: #38bdf8; text-decoration: underline;" title="Apri sito web">🌐 ${nameDisplay}</a></span>`;
+            nameRow = `<span style="color: #cbd5e1;">Nome: <a href="https://${safeName}" target="_blank" rel="noopener noreferrer" style="color: #38bdf8; text-decoration: underline;" title="Apri sito web">🌐 ${safeName}</a></span>`;
         } else {
-            const searchQuery = nameDisplay;
-            nameRow = `<span style="color: #cbd5e1;">Nome: ${nameDisplay}</span> <a href="https://www.google.com/search?q=${encodeURIComponent(searchQuery)}" target="_blank" style="color: #38bdf8; font-size: 0.85em; text-decoration: none;" title="Cerca risorsa">🔍 [Cerca]</a>`;
+            nameRow = `<span style="color: #cbd5e1;">Nome: ${safeName}</span> <a href="https://www.google.com/search?q=${encodeURIComponent(nameDisplay)}" target="_blank" rel="noopener noreferrer" style="color: #38bdf8; font-size: 0.85em; text-decoration: none;" title="Cerca risorsa">🔍 [Cerca]</a>`;
         }
     }
 
@@ -140,7 +145,7 @@ function getHopPopupHTML(sessionId, currentIndex, totalHops, currentIp, currentC
             ${subtitleRow}
             ${providerRow}
             ${securityRow}<br>
-            <span style="color: #94a3b8; font-size: 0.95em;">IP: ${currentIp}</span><br>
+            <span style="color: #94a3b8; font-size: 0.95em;">IP: ${escapeHtml(currentIp)}</span><br>
             ${portRow}
             ${contextBox}
 

@@ -266,7 +266,7 @@ window.analyticsUI = {
                 const chip = document.createElement('div');
                 chip.className = 'filter-chip';
                 chip.innerHTML = `
-                    <span><strong>${this.getCategoryLabel(key)}:</strong> ${state.activeFilters[key]}</span>
+                    <span><strong>${this.getCategoryLabel(key)}:</strong> ${escapeHtml(state.activeFilters[key])}</span>
                     <button title="Rimuovi filtro">&times;</button>
                 `;
                 chip.querySelector('button').addEventListener('click', () => {
@@ -422,20 +422,21 @@ window.analyticsUI = {
             return;
         }
 
+        // Dati dal DB o da un file importato (nomi letti dalla rete): escapeHtml li inserisce come testo
         tableBody.innerHTML = data.map(item => `
             <tr>
-                <td><strong>${item.remote_ip || 'N/A'}</strong></td>
-                <td>${item.host_name || 'N/A'}</td>
-                <td>${item.country || 'Sconosciuta'}</td>
-                <td>${item.service || 'N/A'}</td>
-                <td>${item.provider || 'N/A'}</td>
-                <td>${this.formatBytes(item.total_bytes || 0)}</td>
+                <td><strong>${escapeHtml(item.remote_ip || 'N/A')}</strong></td>
+                <td>${escapeHtml(item.host_name || 'N/A')}</td>
+                <td>${escapeHtml(item.country || 'Sconosciuta')}</td>
+                <td>${escapeHtml(item.service || 'N/A')}</td>
+                <td>${escapeHtml(item.provider || 'N/A')}</td>
+                <td>${escapeHtml(this.formatBytes(item.total_bytes || 0))}</td>
                 <td>
                     <span class="badge-status ${item.status === 'active' ? 'status-active' : (item.status === 'closed' ? 'status-closed' : 'status-idle')}">
-                        ${item.status || 'idle'}
+                        ${escapeHtml(item.status || 'idle')}
                     </span>
                 </td>
-                <td>${item.last_seen || 'N/A'}</td>
+                <td>${escapeHtml(item.last_seen || 'N/A')}</td>
             </tr>
         `).join('');
     }

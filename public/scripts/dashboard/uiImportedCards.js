@@ -43,8 +43,6 @@ function createImportedCardNode(session) {
     sessionDiv.id = `imported-${session.session_id || session.remote_ip}`;
     sessionDiv.className = 'session-card imported-card';
 
-    const countryBadge = `<span style="background:#334155; padding:2px 6px; border-radius:4px; font-size:0.7em; margin-left:8px;">${session.country || 'N/A'}</span>`;
-    const importedBadge = `<span style="background:#f59e0b; color:#1e293b; padding:2px 6px; border-radius:4px; font-size:0.7em; margin-left:6px; font-weight:bold;">📁 IMPORTATA</span>`;
     const securityBadge = buildSecurityBadgeHtml(session.security_level, session.security_label);
 
     const totalBytes = Number(session.total_bytes) || 0;
@@ -52,30 +50,33 @@ function createImportedCardNode(session) {
     const hopsCount = Array.isArray(session.hops) ? session.hops.length : 0;
     const statusLabel = session.status === 'active' ? 'Attiva' : (session.status === 'idle' ? 'Inattiva' : 'Chiusa');
 
+    // I dati vengono da un file JSON modificabile da chiunque: escapeHtml (htmlUtils.js) li inserisce come testo
     sessionDiv.innerHTML = `
-        <div class="session-header" style="display: flex; justify-content: space-between; align-items: flex-start;">
-            <div style="display: flex; flex-direction: column; gap: 4px;">
-                <div class="res-title"
-                    style="color: #facc15; font-size: 1.1em; font-weight: bold; word-break: break-all;"
-                    title="Clicca per centrare la mappa su questa destinazione">
-                    ${session.resource_name || session.host_name || session.remote_ip}
-                </div>
-                <div style="color: #64748b; font-size: 0.75em; font-family: monospace;">
-                    IP: ${session.remote_ip} ${countryBadge} ${importedBadge}${securityBadge}
+        <div class="session-header">
+            <div class="card-main">
+                <div class="res-title" title="Clicca per centrare la mappa e aprire i dettagli">${escapeHtml(session.resource_name || session.host_name || session.remote_ip)}</div>
+                <div class="card-meta">
+                    <span class="card-ip">IP: ${escapeHtml(session.remote_ip)}</span>
+                    <span class="badge badge-country">${escapeHtml(session.country || 'N/A')}</span>
+                    <span class="badge badge-imported">📁 IMPORTATA</span>
+                    ${securityBadge}
                 </div>
             </div>
-            <div class="bandwidth-meter" style="text-align: right; color: #10b981; font-weight: bold; font-family: monospace; font-size: 0.9em; min-width: 110px;">
-                ${totalKB} KB Tot.
+            <div class="card-side">
+                <div class="bandwidth-meter">${totalKB} KB Tot.</div>
             </div>
         </div>
-        <div style="margin-top: 10px; padding-top: 8px; border-top: 1px solid #334155; font-size: 0.85em; color: #94a3b8; display: flex; flex-direction: column; gap: 4px;">
-            <span>🔌 Servizio: <b style="color:#cbd5e1;">${session.service || 'N/A'}</b></span>
-            <span>🏢 Provider: <b style="color:#cbd5e1;">${session.provider || 'N/A'}</b></span>
-            <span>🛰️ Nodi traceroute salvati: <b style="color:#cbd5e1;">${hopsCount}</b></span>
-            <span>📶 Stato: <b style="color:#cbd5e1;">${statusLabel}</b></span>
-            <span>🕒 Ultima attività: <b style="color:#cbd5e1;">${session.last_seen || 'N/A'}</b></span>
+        <div class="imported-info">
+            <span>🔌 Servizio: <b>${escapeHtml(session.service || 'N/A')}</b></span>
+            <span>🏢 Provider: <b>${escapeHtml(session.provider || 'N/A')}</b></span>
+            <span>🛰️ Nodi traceroute salvati: <b>${hopsCount}</b></span>
+            <span>📶 Stato: <b>${statusLabel}</b></span>
+            <span>🕒 Ultima attività: <b>${escapeHtml(session.last_seen || 'N/A')}</b></span>
         </div>
     `;
+
+    // Il pannello dettagli (connectionDetails.js) legge da qui i dati della sessione importata
+    sessionDiv._importedSession = session;
 
     // Click sulla card: centra la mappa sulla destinazione (se ha coordinate)
     if (session.lat !== null && session.lat !== undefined && session.lon !== null && session.lon !== undefined) {

@@ -68,6 +68,9 @@ socket.on('packet_batch', (packets) => {
         }
     });
 
+    // Statistiche per il pannello dettagli (pacchetti/byte in-out, flag TCP)
+    if (window.ConnectionDetails) window.ConnectionDetails.track(packets);
+
     queuePackets(packets);
 });
 
@@ -117,6 +120,7 @@ function applyFiltersToDashboardUI() {
  */
 window.removeSession = function(sessionId) {
     sessionsMap.delete(sessionId);
+    if (window.ConnectionDetails) window.ConnectionDetails.forget(sessionId);
     if (typeof removeSessionCard === 'function') removeSessionCard(sessionId);
     if (typeof removeSessionFromMap === 'function') removeSessionFromMap(sessionId);
 };

@@ -38,6 +38,9 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         btnAnalytics.addEventListener('click', () => {
+            // Deseleziona la connessione: il pannello dettagli resterebbe aperto sopra Analytics
+            if (typeof window.clearHighlight === 'function') window.clearHighlight();
+
             viewAnalytics.classList.remove('hidden');
             viewLive.classList.add('hidden');
             btnAnalytics.classList.add('active');

@@ -67,6 +67,9 @@ window.highlightSession = function(sessionId) {
             card.classList.add('dimmed-card');
         }
     });
+
+    // 3. Pannello con i dettagli della connessione selezionata (connectionDetails.js)
+    if (window.ConnectionDetails) window.ConnectionDetails.open(sessionId);
 };
 
 /**
@@ -102,6 +105,8 @@ window.clearHighlight = function() {
         card.classList.remove('highlighted-card');
         card.classList.remove('dimmed-card');
     });
+
+    if (window.ConnectionDetails) window.ConnectionDetails.close();
 };
 
 // Cliccando sulla mappa vuota si rimuove l'highlight

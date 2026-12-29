@@ -169,17 +169,18 @@ window.MapImportManager = (function () {
      * @param {string} ip - IP del nodo
      * @param {string} cityOrName - Nome/città del nodo, o l'IP stesso se assente
      * @param {string} [extra] - Righe HTML aggiuntive (servizio/byte per la destinazione,
-     *   numero hop per i nodi intermedi)
+     *   numero hop per i nodi intermedi), con i dati del file già passati da escapeHtml
      * @returns {string} Markup HTML del popup
      */
     function buildPopupHtml(title, ip, cityOrName, extra) {
+        // Nome e IP vengono dal file importato: escapeHtml (htmlUtils.js) li inserisce come testo
         return `
             <div style="font-family: monospace; min-width: 200px; color: #f1f5f9; padding: 4px;">
                 <b style="color: #facc15; display: block; margin-bottom: 6px; font-size: 1.05em; border-bottom: 1px solid #334155; padding-bottom: 4px;">
                     📁 ${title}
                 </b>
-                <span style="color: #cbd5e1;">Nome: ${cityOrName || ip}</span><br>
-                <span style="color: #94a3b8; font-size: 0.9em;">IP: ${ip}</span>
+                <span style="color: #cbd5e1;">Nome: ${escapeHtml(cityOrName || ip)}</span><br>
+                <span style="color: #94a3b8; font-size: 0.9em;">IP: ${escapeHtml(ip)}</span>
                 ${extra || ''}
             </div>
         `;
@@ -230,12 +231,12 @@ window.MapImportManager = (function () {
         // Disegna i marker
         points.forEach((p, idx) => {
             const securityHtml = (p.isFinal && session.security_label)
-                ? `<br><span style="color: ${SECURITY_LEVEL_COLORS[session.security_level] || '#94a3b8'}; font-size: 0.85em; font-weight: bold;">🔐 ${session.security_label}</span>`
+                ? `<br><span style="color: ${escapeHtml(SECURITY_LEVEL_COLORS[session.security_level] || '#94a3b8')}; font-size: 0.85em; font-weight: bold;">🔐 ${escapeHtml(session.security_label)}</span>`
                 : '';
 
             const extra = p.isFinal
-                ? `<br><span style="color: #10b981; font-size: 0.85em;">Servizio: ${session.service || 'N/A'}</span>
-                   <br><span style="color: #94a3b8; font-size: 0.85em;">Byte totali: ${session.total_bytes || 0}</span>
+                ? `<br><span style="color: #10b981; font-size: 0.85em;">Servizio: ${escapeHtml(session.service || 'N/A')}</span>
+                   <br><span style="color: #94a3b8; font-size: 0.85em;">Byte totali: ${escapeHtml(session.total_bytes || 0)}</span>
                    ${securityHtml}
                    ${isIsolated ? '<br><span style="color: #f59e0b; font-size: 0.8em;">⚠ Nessun dato traceroute disponibile</span>' : ''}`
                 : `<br><span style="color: #64748b; font-size: 0.8em;">Hop #${idx + 1} (transito)</span>`;

@@ -91,19 +91,22 @@
     pointer-events: none;
 }
 
-/* Card di una sessione. Il bordo superiore azzurro è lo stato normale:
-   gli stati successivi ne cambiano il colore */
+/* Card di una sessione. La striscia a sinistra ha il colore della sua rotta sulla
+   mappa (--session-color, impostata da createCardNode() in uiCardHelpers.js), così
+   card e rotta si riconoscono a colpo d'occhio */
 .session-card {
+    --session-color: #38bdf8;
     background: #1e293b;
+    border: 1px solid #334155;
+    border-left: 4px solid var(--session-color);
     border-radius: 8px;
-    border-top: 4px solid #38bdf8;
-    padding: 15px;
+    padding: 14px 15px;
     box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
     display: flex;
     flex-direction: column;
     max-height: 400px;
     cursor: pointer;
-    transition: opacity 0.25s ease, filter 0.25s ease, transform 0.2s ease, box-shadow 0.2s ease;
+    transition: opacity 0.25s ease, filter 0.25s ease, transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
     /* Le card fuori dallo schermo non vengono impaginate né disegnate (si aggiornano
        comunque nel DOM); 300px è l'altezza stimata finché non tornano visibili */
     content-visibility: auto;
@@ -112,17 +115,19 @@
 
 .session-card:hover {
     transform: translateY(-2px);
+    border-color: #475569;
+    border-left-color: var(--session-color);
     box-shadow: 0 6px 12px -2px rgba(56, 189, 248, 0.2);
 }
 
-/* Card selezionata (bordo giallo, sollevata). mapHighlight.js la mette al click sulla
-   sua rotta o sulla card e la toglie al click sulla mappa. Gli !important su opacity
+/* Card selezionata (contorno giallo, sollevata). mapHighlight.js la mette al click
+   sulla card o sulla sua rotta e la toglie deselezionando. Gli !important su opacity
    e filter la tengono ben visibile anche se la card è .idle-card */
 .session-card.highlighted-card {
     position: relative;
     z-index: 2;
-    border-top-color: #facc15 !important;
-    box-shadow: 0 10px 25px -5px rgba(250, 204, 21, 0.45), 0 0 0 2px #facc15 !important;
+    border-color: #facc15 !important;
+    box-shadow: 0 10px 25px -5px rgba(250, 204, 21, 0.45), 0 0 0 1px #facc15 !important;
     transform: translateY(-6px);
     opacity: 1 !important;
     filter: none !important;
@@ -142,25 +147,130 @@
     opacity: 0.5 !important;
 }
 
-/* Riga titolo della card (nome risorsa, badge) */
+/* Intestazione della card: nome e dettagli a sinistra, traffico e stato a destra */
 .session-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
     font-size: 0.95rem;
-    font-weight: bold;
-    margin-bottom: 10px;
     color: #f8fafc;
-    padding-bottom: 8px;
-    border-bottom: 1px solid #334155;
 }
+
+.card-main {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.card-side {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+/* Nome della connessione (sito) */
+.res-title {
+    color: #38bdf8;
+    font-size: 1.1em;
+    font-weight: bold;
+    word-break: break-all;
+}
+
+/* Nome tecnico del server, mostrato da updateCardHeader() quando aggiunge informazione */
+.technical-subtitle {
+    color: #94a3b8;
+    font-size: 0.8em;
+    font-family: monospace;
+    border-left: 2px solid #38bdf8;
+    padding-left: 8px;
+    word-break: break-all;
+}
+
+/* Riga con IP e badge */
+.card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    margin-top: 2px;
+    color: #64748b;
+    font-size: 0.75em;
+    font-family: monospace;
+}
+
+.card-ip {
+    margin-right: 3px;
+}
+
+/* Etichette piccole (paese, provider, famiglia, sicurezza). Il badge di sicurezza
+   riceve colore e sfondo da updateSecurityBadge() in base al livello */
+.badge {
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.95em;
+    font-family: system-ui, -apple-system, sans-serif;
+    white-space: nowrap;
+}
+
+.badge-country  { background: #334155; color: #cbd5e1; }
+.badge-provider { background: #0f766e; color: #ecfdf5; }
+.badge-flow     { background: #4338ca; color: #e0e7ff; }
+.badge-imported { background: #f59e0b; color: #1e293b; font-weight: bold; }
+
+/* Contatore dei KB totali della connessione */
+.bandwidth-meter {
+    color: #10b981;
+    font-weight: bold;
+    font-family: monospace;
+    font-size: 0.9em;
+    white-space: nowrap;
+}
+
+/* Stato della connessione. Il testo lo scrive il CSS in base alla classe della card
+   (.idle-card, .closed-card), quindi resta sempre allineato allo stato */
+.status-pill {
+    font-size: 0.7em;
+    font-weight: bold;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(34, 197, 94, 0.15);
+    color: #4ade80;
+    white-space: nowrap;
+}
+
+.status-pill::before { content: '● Attiva'; }
+
+.session-card.idle-card .status-pill {
+    background: rgba(148, 163, 184, 0.15);
+    color: #94a3b8;
+}
+
+.session-card.idle-card .status-pill::before { content: '● Inattiva'; }
+
+.session-card.closed-card .status-pill {
+    background: rgba(239, 68, 68, 0.15);
+    color: #f87171;
+}
+
+.session-card.closed-card .status-pill::before { content: '● Chiusa'; }
 
 /* Elenco dei pacchetti della card, scrollabile dentro la card stessa */
 .packets-container {
+    height: 150px;
+    margin-top: 10px;
+    padding-top: 5px;
+    border-top: 1px solid #334155;
     overflow-y: auto;
     flex-grow: 1;
     /* Altezza fissa: le righe aggiunte da uiPacketBuffer.js non spostano niente fuori
        dal riquadro, quindi il browser ricalcola solo il suo interno */
     contain: strict;
     font-family: 'Cascadia Code', 'Courier New', monospace;
-    font-size: 11px;
+    font-size: 0.85em;
 }
 
 /* Riga di un singolo pacchetto, aggiunta da uiPacketBuffer.js */
@@ -279,11 +389,13 @@
 }
 
 /* --- STATI DELLE CARD --- */
-/* Connessione chiusa (bordo rosso). Messa da uiCardHelpers.markSessionClosed() quando
-   arriva un FIN/RST o la pulizia automatica delle impostazioni scatta. Tolta da
-   uiPacketBuffer.js se sulla stessa sessione arrivano nuovi pacchetti */
+/* Connessione chiusa (contorno rosso, la striscia della rotta resta). Messa da
+   uiCardHelpers.markSessionClosed() quando arriva un FIN/RST o la pulizia automatica
+   delle impostazioni scatta. Tolta da uiPacketBuffer.js se sulla stessa sessione
+   arrivano nuovi pacchetti */
 .session-card.closed-card {
-    border-top-color: #ef4444 !important;
+    border-color: rgba(239, 68, 68, 0.7) !important;
+    border-left-color: var(--session-color) !important;
 }
 
 /* Anche il titolo della card chiusa diventa rosso */
@@ -456,9 +568,204 @@
     display: none !important;
 }
 
-/* Card ricostruita da un DB importato (bordo giallo tratteggiato), assegnata alla
+/* Card ricostruita da un DB importato (contorno giallo tratteggiato), assegnata alla
    creazione da uiImportedCards.js per distinguerla dalle card live */
 .session-card.imported-card {
-    border-top-color: #facc15 !important;
-    border-top-style: dashed;
+    --session-color: #facc15;
+    border-style: dashed;
+    border-left-style: solid;
+}
+
+.session-card.imported-card .res-title {
+    color: #facc15;
+}
+
+/* Elenco servizio/provider/stato della card importata, al posto del log pacchetti */
+.imported-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid #334155;
+    font-size: 0.85em;
+    color: #94a3b8;
+}
+
+.imported-info b {
+    color: #cbd5e1;
+}
+
+/* --- PANNELLO DETTAGLI CONNESSIONE --- */
+/* Pannello fisso a destra con i dettagli della connessione selezionata
+   (connectionDetails.js). Da chiuso è fuori schermo; .open lo fa entrare.
+   Sotto la sidebar Impostazioni (z-index 9999), sopra la mappa */
+.details-panel {
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: 380px;
+    max-width: 100vw;
+    height: 100vh;
+    box-sizing: border-box;
+    padding: 20px;
+    overflow-y: auto;
+    background: #0f172a;
+    border-left: 1px solid #334155;
+    box-shadow: -5px 0 25px rgba(0, 0, 0, 0.5);
+    color: #f8fafc;
+    z-index: 9000;
+    transform: translateX(100%);
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.details-panel.open {
+    transform: translateX(0);
+}
+
+/* Con il pannello aperto la pagina si restringe invece di finirci sotto: mappa e
+   card restano interamente visibili. connectionDetails.js mette la classe su body
+   e poi riallinea la mappa (map.invalidateSize) */
+body {
+    transition: padding-right 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+body.details-open {
+    padding-right: 400px;
+}
+
+/* Su schermi stretti il pannello copre la pagina: restringerla non lascerebbe spazio */
+@media (max-width: 900px) {
+    body.details-open {
+        padding-right: 20px;
+    }
+}
+
+.details-header {
+    align-items: flex-start;
+    margin-bottom: 8px;
+}
+
+.details-heading {
+    min-width: 0;
+}
+
+#details-title {
+    word-break: break-all;
+}
+
+#details-subtitle {
+    margin-top: 4px;
+    color: #64748b;
+    font-family: monospace;
+    font-size: 0.8em;
+}
+
+.details-hint {
+    margin: 0 0 12px;
+    color: #64748b;
+    font-size: 0.75em;
+    font-style: italic;
+}
+
+/* Gruppo di righe (Identità, Trasporto e sicurezza, Traffico, Percorso) */
+.details-section {
+    margin-bottom: 16px;
+}
+
+.details-section h4 {
+    margin: 0 0 6px;
+    color: #94a3b8;
+    font-size: 0.75em;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+/* Una riga: etichetta e valore. È un <details>: cliccando si apre la spiegazione */
+.detail-row {
+    border-bottom: 1px solid #1e293b;
+}
+
+.detail-row summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    padding: 7px 4px;
+    cursor: pointer;
+    list-style: none;
+    border-radius: 4px;
+}
+
+/* Niente triangolino di default: il "?" dopo l'etichetta segnala che si apre */
+.detail-row summary::-webkit-details-marker {
+    display: none;
+}
+
+.detail-row summary:hover {
+    background: #1e293b;
+}
+
+.detail-label {
+    color: #94a3b8;
+    font-size: 0.85em;
+    white-space: nowrap;
+}
+
+.detail-label::after {
+    content: ' ?';
+    color: #475569;
+    font-size: 0.85em;
+}
+
+.detail-row[open] .detail-label::after {
+    color: #38bdf8;
+}
+
+.detail-value {
+    color: #f1f5f9;
+    font-family: monospace;
+    font-size: 0.85em;
+    text-align: right;
+    word-break: break-all;
+}
+
+.detail-help {
+    margin: 0 4px 8px;
+    padding: 8px 10px;
+    background: #1e293b;
+    border-left: 2px solid #38bdf8;
+    border-radius: 4px;
+    color: #cbd5e1;
+    font-size: 0.8em;
+    line-height: 1.45;
+}
+
+/* Elenco dei router intermedi del traceroute */
+.details-hops-note {
+    margin: 0 0 6px;
+    color: #94a3b8;
+    font-size: 0.8em;
+    line-height: 1.4;
+}
+
+.details-hops {
+    margin: 0;
+    padding-left: 22px;
+    color: #64748b;
+    font-size: 0.8em;
+}
+
+.details-hops li {
+    padding: 3px 0;
+}
+
+.hop-ip {
+    color: #f1f5f9;
+    font-family: monospace;
+}
+
+.hop-provider {
+    margin-left: 8px;
+    color: #94a3b8;
 }

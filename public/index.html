@@ -391,6 +391,25 @@
         pacchetti la card viene segnata come chiusa, ma la sessione sul server non
         viene toccata.
     -->
+    <!--
+        Pannello dettagli della connessione selezionata (dashboard/connectionDetails.js).
+        Si apre quando mapHighlight.js evidenzia una connessione (click sulla card o sulla
+        rotta) e si chiude deselezionandola, con la X o con Esc. Non ha velo scuro: la
+        pagina si restringe (body.details-open) così mappa e card restano utilizzabili.
+        Le righe di #details-body vengono generate dal JS.
+    -->
+    <aside id="connection-details" class="details-panel" aria-hidden="true">
+        <div class="sidebar-header details-header">
+            <div class="details-heading">
+                <h3 id="details-title"></h3>
+                <div id="details-subtitle"></div>
+            </div>
+            <button id="close-details-btn" class="close-btn" title="Chiudi (Esc)">&times;</button>
+        </div>
+        <p class="details-hint">Clicca su una riga per leggere cosa significa.</p>
+        <div id="details-body"></div>
+    </aside>
+
     <div id="sidebar-overlay" class="overlay"></div>
     <aside id="settings-sidebar" class="sidebar">
         <div class="sidebar-header">
@@ -436,6 +455,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="/socket.io/socket.io.js"></script>
 
+    <script src="/scripts/dashboard/htmlUtils.js"></script>
     <script src="/scripts/dashboard/mapCore.js"></script>
     <script src="/scripts/dashboard/mapPopup.js"></script>
     <script src="/scripts/dashboard/mapRoutes.js"></script>
@@ -447,6 +467,7 @@
     <script src="/scripts/dashboard/uiPacketBuffer.js"></script>
     <script src="/scripts/dashboard/uiCardHelpers.js"></script>
     <script src="/scripts/dashboard/uiImportedCards.js"></script>
+    <script src="/scripts/dashboard/connectionDetails.js"></script>
     <script src="/scripts/dashboard/settings.js"></script>
     <script src="/scripts/dashboard/dashboard.js"></script>
     <script src="/scripts/dbview/analyticsChart.js"></script>
